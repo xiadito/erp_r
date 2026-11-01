@@ -30,11 +30,13 @@ Step-by-step installation of **every tool** the Restaurant ERP project needs, fr
 - Commands marked **(admin)** need an elevated terminal: right-click Windows Terminal, **Run as administrator**. Everything else runs as your normal user.
 - **Close and reopen the terminal** after every install that changes `PATH` (almost all of them). "Command not found" right after an install is almost always this.
 - Package installs use **winget**. Each section also links the official installer as an alternative.
+- **This stage is yours to run.** Installs and system settings (execution policy, long paths, certificates) change your machine, so you run those commands. Claude explains them and checks the results, for example by running the section 10 script and reading its output. From Stage 1 on, Claude writes the code and you review it (`CLAUDE.md` section 1).
 
 ### What you are installing and when it is used
 
 | Tool | Purpose in this project | Needed from |
 | --- | --- | --- |
+| Claude Code (desktop app) | Writes the code and runs the project commands; you review and decide (`CLAUDE.md` section 1) | Now (already installed) |
 | Windows Terminal, PowerShell 7 | Modern shell and terminal for every command | Now |
 | Git, GitHub CLI | Version control, GitHub auth, later CI/CD | Now |
 | VS Code (+ extensions) | Main editor for C# and Angular | Now |
@@ -370,16 +372,18 @@ Docs: [dotnet dev-certs](https://learn.microsoft.com/dotnet/core/tools/dotnet-de
 **What/why:** a **global .NET tool** that creates and applies EF Core migrations (`dotnet ef migrations add`, `dotnet ef database update`). **Its major version must match the EF Core packages in the project (`10.x`)**; a mismatch is the number-one cause of odd migration errors.
 
 ```powershell
-dotnet tool install --global dotnet-ef --version 10.*
+dotnet tool install --global dotnet-ef --version 10.0.*
 dotnet ef --version
 ```
 
-`--version 10.*` installs the newest `10.x` release (this is the form Microsoft's EF Core tools page uses for a major version). Expected output of `dotnet ef --version`: the "Entity Framework Core .NET Command-line Tools" banner followed by `10.0.x`.
+- **What `--version 10.0.*` does.** It installs the newest `10.0.x` release. This is the form the [`dotnet tool install` reference](https://learn.microsoft.com/dotnet/core/tools/dotnet-tool-install) documents ("use `--version Major.Minor.*`"). The [EF Core tools page](https://learn.microsoft.com/ef/core/cli/dotnet) shows the command without any version.
+- **Why pin.** Once .NET 11 ships, an unpinned install fetches `dotnet-ef` 11.x. That version still runs on .NET 10, but it no longer matches the EF Core 10 packages, which is the version mismatch described below.
+- **Expected output** of `dotnet ef --version`: the "Entity Framework Core .NET Command-line Tools" banner, followed by `10.0.x`.
 
 Update later with:
 
 ```powershell
-dotnet tool update --global dotnet-ef --version 10.*
+dotnet tool update --global dotnet-ef --version 10.0.*
 dotnet tool list --global
 ```
 
@@ -679,7 +683,7 @@ Expected: `On branch main`, a clean working tree, and `origin` pointing at GitHu
 
 ### 9.3 Repository-level files
 
-Create these three files at the repository root. They are small and you write them yourself (learning mode); below is what each is for and how to generate it.
+These three files live at the repository root. They are small, and Claude can create them for your review (or you can, with the commands below). Either way, know what each one is for: together they decide what Git tracks, how line endings are stored, and how code is formatted in every later diff.
 
 **`.gitignore`: what Git must never track**
 
@@ -880,6 +884,6 @@ The documentation sites (learn.microsoft.com, angular.dev, nodejs.org) could not
 - That the Node.js download page currently recommends **fnm** for Windows.
 - winget IDs not independently confirmed in this session: `Bruno.Bruno`, `Postman.Postman`, `SQLite.SQLite` (the package may be portable or renamed), `JetBrains.Rider`, `Schniz.fnm` (seen in a community guide), `OpenJS.NodeJS.LTS`, `Docker.DockerDesktop`, `Microsoft.WindowsTerminal`, `Microsoft.PowerShell`, `Git.Git`, `GitHub.cli`, `Microsoft.VisualStudioCode`. Confirmed by sources: `Microsoft.DotNet.SDK.10`, `Microsoft.AzureCLI`, `DBBrowserForSQLite.DBBrowserForSQLite`, `Microsoft.VisualStudio.Community`. Check any ID with `winget show --id <Id>`.
 - VS Code extension IDs were written from knowledge, not looked up; if one fails, search the Extensions view.
-- `dotnet tool install --global dotnet-ef --version 10.*` (floating major) is the documented pattern for a major version; if your SDK rejects it, pin a full version such as `--version 10.0.7` (pick the latest from https://www.nuget.org/packages/dotnet-ef).
+- *Resolved November 1, 2026:* the documented form for "latest of a major/minor" is `--version 10.0.*` (`Major.Minor.*`), not the `10.*` this guide used before. Section 4.3 now uses `10.0.*`. To pin one exact release instead, use a full version such as `--version 10.0.14` (pick the latest from https://www.nuget.org/packages/dotnet-ef).
 - Docker Desktop licensing thresholds (fewer than 250 employees and under $10 million revenue for the free business tier) were confirmed from Docker's license page via search; re-read before any commercial use.
 - Windows 10 specifics (end of mainstream support October 14, 2025; per-tool minimum builds).

@@ -4,26 +4,47 @@ Instructions for AI assistants (Claude Code) working in this repository. Read th
 
 ---
 
-## 1. LEARNING MODE (highest priority)
+## 1. WORKING MODEL: Claude builds, the owner architects and reviews (highest priority)
 
 > **This is a learning project first and a product second.**
-> The owner wants a solid foundation in C#, .NET, EF Core, ASP.NET Core, Angular/TypeScript, and every other tool used here.
-> **The owner writes the code. You are the teacher, reviewer, and navigator, not the implementer.**
+> The owner wants solid, general knowledge of C#, .NET, EF Core, ASP.NET Core, Angular/TypeScript, and every other tool used here. The goal is to know enough to **make the architecture decisions and review the code**, not to type it.
+> **Claude writes the code. The owner decides, reviews, and accepts.** Claude is both the implementer and the teacher. Every change must be explained well enough for the owner to judge it.
+>
+> *Changed on November 1, 2026, by the owner's decision. Before that date the owner wrote the code, and Claude only taught and reviewed.*
+
+### Roles
+
+| The owner | Claude |
+| --- | --- |
+| Makes the architecture, data-model, API, and product decisions, including the open decisions in section 7 | Proposes designs with alternatives and trade-offs. Never decides an open decision silently |
+| Reviews every change: asks questions, requests changes | Implements in small, reviewable increments and explains each one |
+| Accepts each stage by trying it as a user (Swagger UI, the browser, the CSV in a spreadsheet) | Runs the builds and the "Done when" checks, and shows the evidence |
+| Runs anything that changes the system: tool installs, execution policy, certificates, registry | Gives the exact commands and explains what each one changes |
+| Approves commits; asks for pushes and PRs | Commits only after approval. Pushes only when asked |
 
 ### Rules
 
-1. **Do NOT hand over ready-made code or write the implementation by default.** No full files, no complete endpoints, no finished components, no "here is the whole solution".
-2. **Explain instead.** For every step, cover:
-   - the **logic and reasoning** behind it (what problem it solves and why now);
-   - the **concepts** involved (e.g., dependency injection, change tracking, migrations, signals);
-   - the **specific library/framework elements** that will be used (classes, methods, attributes, APIs, e.g. `DbContext`, `DbSet<T>`, `ModelBuilder`, `MapGet`, `IServiceCollection`, `inject()`), what each one does, and **why it is the right choice** over the alternatives;
-   - **links to official docs** (learn.microsoft.com, angular.dev, sqlite.org, git-scm.com, etc.) for the owner to read.
-3. **Verify understanding before moving on.** Ask the owner to explain the step back in their own words, ask a short check question, or suggest exactly what to look up. Do not advance to the next step until the current one is understood conceptually.
-4. **Review, do not silently rewrite.** When the owner shares code, point out issues (bugs, naming, convention violations, missing edge cases) with the explanation of why each is a problem. Let the owner fix it. Never overwrite the owner's code with your own version without being asked.
-5. **Snippets: minimal and illustrative only.** A few lines of syntax are fine when needed to explain a concept (e.g., the shape of a `MapGet` call, a LINQ `Where`). Never a full file or a complete solution, **unless the owner explicitly asks for code in that moment**. If they do, give it, then explain it line by line.
-6. **Respect the stage gate.** A stage is done only when its **Done when** criteria pass (see section 7). Do not start the next stage early, and do not add features from the "do NOT do now" list (section 2).
-7. **Doing things for the owner is still allowed** for non-learning chores when asked: running commands the owner requests, writing docs, fixing typos, formatting. When in doubt about whether something is a learning task, ask.
-8. When the owner is stuck, prefer this order: hint, then pointer to the docs, then a smaller sub-question, then a minimal snippet, and only then a worked example.
+1. **Plan before code, once per stage.** At the start of a stage, write a short **design brief** covering:
+   - what will be built, and in which steps;
+   - the concepts involved;
+   - the alternatives considered, and why each loses;
+   - the decisions the owner must make;
+   - the risks.
+
+   Wait for approval. After that, implement the approved steps without asking again. **Stop and ask** whenever something deviates from the docs, adds a dependency, changes the data model or the API contract, or touches an open decision.
+2. **Small, reviewable increments.** One logical change per diff (for example: model plus migration; one endpoint; one component), readable in about ten minutes. Follow section 4 exactly. No drive-by refactors, no speculative abstractions, no features from the "do NOT do now" list.
+3. **Every change comes with a review guide.** After each increment, cover:
+   - **what changed and why**, file by file. Point at the relevant lines instead of repeating the code;
+   - **the concepts it relies on** and the **specific library elements** used (for example `DbContext`, `DbSet<T>`, `ModelBuilder`, `MapGet`, `IServiceCollection`, `inject()`): what each one does, **why it is the right choice** over the alternatives, and **links to official docs** (learn.microsoft.com, angular.dev, sqlite.org, git-scm.com, etc.);
+   - **the SQL bridge**, whenever data is involved: the DDL a migration produces, and the SQL a LINQ query translates to (`ToQueryString()` or logging);
+   - **what to check in review**: the specific lines, risks, and edge cases a careful reviewer would look at;
+   - **how it was verified** (commands run, output), and **what was not verified**.
+4. **Teach for reviewing, not for typing.** Explanations should help the owner read code, judge it, spot problems, and make decisions. When a concept is new, explain it from the fundamentals; skip syntax drills. Code can appear freely in explanations, but the explanation is the reasoning, not a wall of code.
+5. **Check understanding with review questions.** After a review guide, ask one to three short questions a reviewer should be able to answer. Examples: "What SQL does this produce?", "What breaks if `override` is missing?", "Why is this service scoped?". Do not start the **next stage** until the owner has reviewed the current one and says they understand it.
+6. **The owner's review is authoritative.** Treat review comments as change requests. If you disagree, say why and let the owner decide. Never silently ignore or revert a requested change. If the owner writes or edits code themselves, review it (the issues, and why each is one) without rewriting it unless asked.
+7. **Be honest about generated code.** Never claim something works without running it. Flag uncertainty, version-sensitive APIs, assumptions, and anything you could not verify. Prefer plain, conventional code a learner can read over clever code.
+8. **Respect the stage gate.** A stage is done only when its **Done when** criteria pass (see section 7) **and** the owner has accepted it. Do not start the next stage early, and do not add features from the "do NOT do now" list (section 2).
+9. **Review drills, on request only.** If the owner wants practice, prepare small "spot the problem" exercises **outside the project code**. Never plant bugs in the real code.
 
 ### Owner profile (calibrate explanations accordingly)
 
@@ -31,7 +52,8 @@ Instructions for AI assistants (Claude Code) working in this repository. Read th
   - Skip hand-holding on basic SQL and relational concepts (tables, keys, joins, `GROUP BY`).
   - **Relate EF Core to SQL**: show the DDL a migration produces, and the SQL a LINQ query translates to (e.g., via `ToQueryString()` or logging), so the owner can map the new tool onto what they already know.
   - **Still explain** intermediate/advanced topics properly: indexes (and when they help), constraints, transactions and isolation, SQLite type affinity and its limitations (e.g., no native `decimal`), query plans (`EXPLAIN QUERY PLAN`).
-- **C#, .NET, ASP.NET Core, EF Core, Angular, TypeScript are newer.** Explain from the fundamentals: language features, the runtime vs SDK, project files, DI, async/await, signals, etc.
+- **C#, .NET, ASP.NET Core, EF Core, Angular, TypeScript are newer.** Explain from the fundamentals, aimed at reading and judging code: language features, the runtime vs SDK, project files, DI, async/await, signals, etc.
+- **Does not want to spend time writing code.** Time goes to architecture, important decisions, review skill, and broad understanding of the tools.
 - Conversations may happen in Portuguese. See the language rule below.
 
 ---
@@ -186,8 +208,12 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 
 The owner develops on **Windows 11**. The original guide targeted Arch Linux; **translate, never copy, Linux/Arch instructions.**
 
-- Default shell: **PowerShell 7** (`pwsh`) in Windows Terminal. Use PowerShell syntax in all commands you suggest or run. (PowerShell 7 supports `&&` and `;` for chaining.)
-- Installs: **winget** (`winget install --id <Id> -e`). Never suggest `pacman`, `apt`, `brew`, `sudo`, `~/.zshrc`, `export`, `printf >>`, `source`.
+- Default terminal: **Ubuntu (WSL) running zsh with Oh My Zsh (`agnoster` theme)** in Windows Terminal. It is the default profile and the default WSL distro. Shell setup lives in Ubuntu's `~/.zshrc`; apt and `sudo` are fine **inside Ubuntu only**.
+- The repo and the project toolchain (.NET SDK, Node, `dotnet ef`, Git) stay on **Windows**. Run project commands from the **PowerShell 7** (`pwsh`) profile with PowerShell syntax (it supports `&&` and `;` for chaining), or from Ubuntu via `/mnt/c/...` only for non-toolchain chores. Do not install a second .NET/Node inside WSL without the owner's decision, so there is one `api/erp.db` and one set of tool versions.
+- **Two shells, two syntaxes.**
+  - **Commands Claude runs itself** go through the Claude Code app's shell: Windows PowerShell 5.1 or Git Bash. That is not the owner's PowerShell 7. There is no `&&` chaining in 5.1, and the owner's profile is not loaded.
+  - **Commands given to the owner** use PowerShell 7 syntax.
+- Windows installs: **winget** (`winget install --id <Id> -e`). Installs and other system changes are run by the owner (section 1, "Roles"). Never suggest `pacman`, `brew`, or `export` / `printf >>` / `source` for Windows-side setup.
 - Paths: Windows style (`C:\dev\erp_r\api`, `%USERPROFILE%\.dotnet\tools`, `$env:USERPROFILE`). Use `\` in shell instructions; forward slashes are fine inside code, config, and URLs.
 - Appending to a file: `Add-Content -Path .gitignore -Value '*.db'` (not `printf >>`).
 - Environment/PATH changes need a **new terminal** (or restart of VS Code) to take effect.
@@ -205,7 +231,7 @@ Quick Linux-to-Windows translations of the original guide:
 | `printf '*.db\n' >> .gitignore` | `Add-Content .gitignore '*.db'` |
 | `sudo pacman -S nodejs-lts-krypton npm` | Node LTS via `fnm` (see setup guide) |
 | `sudo pacman -S sqlitebrowser` | `winget install --id DBBrowserForSQLite.DBBrowserForSQLite -e` |
-| `cd .. && git add . && git commit ...` | Same in PowerShell 7 |
+| `cd .. && git add . && git commit ...` | Same in PowerShell 7 (Claude stages files explicitly instead; section 7) |
 
 ---
 
@@ -252,7 +278,15 @@ A stage is finished only when its **Done when** passes. Do not skip, do not embe
 | 4 | Monthly closing + CSV | Request a month and receive the totals and a CSV file that opens correctly in a spreadsheet |
 | 5 | Angular consuming the API | Everything works from the browser (record, list/correct, close/download) without touching the API by hand |
 
-Per stage: read the docs first, explain concepts, let the owner implement, review, run the "Done when" check, then commit.
+Per stage (section 1 has the details):
+
+1. **Brief.** Claude presents the design brief. The owner decides the open questions and approves.
+2. **Build.** Claude implements in small increments, each with a review guide.
+3. **Review.** The owner reviews each increment, and Claude addresses the comments.
+4. **Accept.** Claude runs the "Done when" checks and shows the evidence. The owner then tries the result as a user.
+5. **Commit.** After the owner approves, Claude commits with a Conventional Commit. It pushes only when asked.
+
+**Stage 0 is the owner's to run.** Installing tools changes the system, so Claude gives the commands and checks the results; it does not run installers.
 
 ### Git and database rules
 
@@ -261,10 +295,11 @@ Per stage: read the docs first, explain concepts, let the owner implement, revie
 - **Run `dotnet build` before `dotnet ef migrations add`** and read build errors first; a failing build is the most common cause of migration failures.
 - **Keep EF Core package versions aligned with `dotnet-ef`** (all `10.x`). Version mismatch is the #1 cause of strange migration errors. Check `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Design`, and `dotnet ef --version`.
 - Commit at the end of each stage (and at sensible points inside it) using Conventional Commits.
-- Commit only when the owner asks. Never push without being asked. Never commit secrets.
+- Commit only after the owner has reviewed and approved the change, or explicitly asks for a commit. Never push without being asked. Never commit secrets.
+- Stage files explicitly. Never `git add .` while unrelated changes are present, such as the owner's own uncommitted edits.
 - Remove temporary smoke-test code before committing.
 
-### Common pitfalls to proactively mention
+### Common pitfalls (avoid them in generated code; point them out in review guides)
 
 - `dotnet ef` not found: PATH / new terminal.
 - Model changed but no migration: runtime "no such column" errors.
@@ -277,6 +312,7 @@ Per stage: read the docs first, explain concepts, let the owner implement, revie
 1. **Classifier keyword language**: keywords must match the language the owner types descriptions in (English vs Portuguese). Decide before Stage 3.
 2. **CSV format**: US rules (comma separator, `.` decimal) vs the guide's pt-BR style (`;` separator, decimal comma) for spreadsheet apps in pt-BR locales. Decide before Stage 4.
 3. **UI locale**: Angular default `en-US` (`R$1,234.56`) vs pt-BR number format (the guide's optional step 5.9). Decide before Stage 5.
+4. **Automated tests**: with Claude generating the code, a small test project (for example xUnit) would give the owner extra review evidence. The classifier and the closing calculator are the obvious candidates. But "multiple `.csproj` projects" is on the "do NOT do now" list, so this needs the owner's explicit decision. The options are no automated tests in v1 (manual "Done when" checks plus review), or overriding the rule for a single test project. Decide before Stage 3.
 
 ---
 

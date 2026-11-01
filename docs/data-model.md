@@ -2,7 +2,10 @@
 
 Stage 1 reference for the Restaurant ERP v1: what the data looks like, what everything is called in English, and how to build and verify it on Windows.
 
-> **Learning mode.** This document describes *what* each file must contain, *why*, and which library elements are involved. It deliberately does **not** contain the finished C# files. You write the code; use the linked official docs to learn each element, then compare your result against the "Done when" checklist in section 11.
+> **How to use this document** (working model in `CLAUDE.md` section 1).
+> - This is the **specification** for Stage 1: *what* each file must contain, *why*, and which library elements are involved.
+> - **Claude implements against it, and you review against it.** The concept tables say what you need to know to judge each file; the linked official docs go deeper. Section 11 is the acceptance checklist.
+> - It contains no finished C# files on purpose. The code lives in `api/`, and this document is what that code is checked against.
 
 **Contents**
 
@@ -107,7 +110,7 @@ Other facts:
 
 ### Concepts and library elements for the entity file
 
-Read these before writing `Models/Transaction.cs`:
+Know these before reviewing `Models/Transaction.cs`:
 
 | Element | What it is and why it is used here | Docs |
 | --- | --- | --- |
@@ -119,7 +122,7 @@ Read these before writing `Models/Transaction.cs`:
 | Nullable reference types | Why `string Description` needs an initializer (the compiler warns about a possible `null`). | [Nullable reference types](https://learn.microsoft.com/dotnet/csharp/nullable-references) |
 | File-scoped namespace | `namespace RestaurantErp.Api.Models;` applies to the whole file. | [Namespaces](https://learn.microsoft.com/dotnet/csharp/fundamentals/types/namespaces) |
 
-Questions to be able to answer before moving on: Why is `Amount` a `decimal` and not a `double`? Why is `Category` nullable while `Type` is not? Why is there no `Id` in a request later?
+Review questions (answer them before accepting Stage 1): Why is `Amount` a `decimal` and not a `double`? Why is `Category` nullable while `Type` is not? Why is there no `Id` in a request later?
 
 ---
 
@@ -174,7 +177,7 @@ Docs: [Enumeration types](https://learn.microsoft.com/dotnet/csharp/language-ref
 | `Property(...)`, `HasMaxLength`, `IsRequired`, `HasPrecision` | Per-property configuration. | [Entity properties](https://learn.microsoft.com/ef/core/modeling/entity-properties) |
 | `HasIndex` | Declares a (non-unique) index; migrations generate the `CREATE INDEX`. | [Indexes](https://learn.microsoft.com/ef/core/modeling/indexes) |
 
-A tiny illustration of the *shape* (not your file): the lambda `t => t.Date` tells EF Core which property is being configured, with compile-time checking instead of a magic string.
+When reviewing the configuration, note that a lambda such as `t => t.Date` tells EF Core which property is being configured. The compiler checks it, unlike a magic string such as `"Date"`.
 
 ---
 
@@ -201,7 +204,7 @@ Docs: [Connection strings](https://learn.microsoft.com/ef/core/miscellaneous/con
 
 ### `.gitignore`
 
-Create the repository-root file with `dotnet new gitignore` (the official .NET template), then append these four lines with `Add-Content`:
+The repository-root file is created in **Stage 0** (`setup-windows.md` section 9.3). It holds the official .NET template from `dotnet new gitignore`, plus these four lines appended with `Add-Content`. Stage 1 does not create it again. It only **verifies** it: before the database exists (section 11, step 2), and again after (step 14).
 
 ```
 *.db
@@ -236,7 +239,7 @@ CREATE INDEX "IX_Transactions_Date" ON "Transactions" ("Date");
 -- "__EFMigrationsHistory" ("MigrationId" TEXT PK, "ProductVersion" TEXT)
 ```
 
-Use this to check your result in a SQLite tool or in the `Up` method of the generated migration.
+Use this to review the result: in a SQLite tool, or in the `Up` method of the generated migration.
 
 ### EF Core concept to SQL concept
 
@@ -372,18 +375,32 @@ erp_r/
 
 ### Step-by-step checklist (PowerShell 7, from the repository root `C:\dev\erp_r`)
 
-Each step says what to do and why. You write the C#; the commands are yours to run.
+Each step says what happens and why.
+- **Claude performs the steps** (code and commands) and reports each result in a review guide (`CLAUDE.md` section 1).
+- **You review the results and do the acceptance part of "Done when"**: run the app twice, look at `erp.db` in DB Browser, and read the migration.
+- Stage 1 has no system-changing steps. Anything like that (installs) stays with you.
 
 1. **Verify the toolchain.** `dotnet --version` should print `10.x`; `dotnet ef --version` should respond. If not, go back to [`setup-windows.md`](setup-windows.md).
-2. **Create the root `.gitignore`.** Run `dotnet new gitignore` in the repo root (git is already initialized; skip `git init`). Check it exists with `Test-Path .gitignore`.
+2. **Verify the root `.gitignore`.** It was created in Stage 0 (section 5). Git is already initialized, so skip `git init`.
+   - **Do not run `dotnet new gitignore` again.** On an existing file it exits with code 73 and changes nothing. With `--force` it would overwrite the file and drop the SQLite lines.
+   - **Check it while no database file exists yet:**
+     ```powershell
+     Test-Path .gitignore
+     git check-ignore -v api/erp.db api/erp.db-shm api/erp.db-wal api/erp.db-journal
+     ```
+     `Test-Path` must print `True`. Each of the four paths must print its matching rule, for example `.gitignore:485:*.db	api/erp.db`. `git check-ignore` works on paths that don't exist yet. If a path prints nothing, append the missing lines from section 5 before continuing.
 3. **Create the API project.** `dotnet new webapi -n RestaurantErp.Api -o api`, then `Set-Location api`. Read [`dotnet new` templates](https://learn.microsoft.com/dotnet/core/tools/dotnet-new-sdk-templates#web-api) to see what was generated.
 4. **Clean `Program.cs`.** Remove the WeatherForecast sample and `app.UseHttpsRedirection();`. Keep the OpenAPI lines. Run `dotnet build` to confirm you did not break anything.
-5. **Add the EF Core packages** (both, same major version as `dotnet-ef`):
+5. **Add the EF Core packages**, both pinned to the same `10.0.x` version as `dotnet-ef`:
    ```powershell
-   dotnet add package Microsoft.EntityFrameworkCore.Sqlite
-   dotnet add package Microsoft.EntityFrameworkCore.Design
+   dotnet add package Microsoft.EntityFrameworkCore.Sqlite --version 10.0.14
+   dotnet add package Microsoft.EntityFrameworkCore.Design --version 10.0.14
    ```
-   Docs: [`dotnet add package`](https://learn.microsoft.com/dotnet/core/tools/dotnet-add-package).
+   - **Which version.** `10.0.14` was the latest `10.0.x` on November 1, 2026. Use the newest `10.0.x` listed on [nuget.org](https://www.nuget.org/packages/Microsoft.EntityFrameworkCore.Sqlite) when you run this, and the same one for both packages.
+   - **Why pin.** Without `--version`, the command takes the latest **stable** version. Once .NET 11 ships, that becomes EF Core 11, which targets `net11.0` only and fails the compatibility check on this `net10.0` project.
+   - **Why an exact version, not `10.0.*`.** With `--version 10.0.*` the `.csproj` would contain a *floating* version, and the next restore could silently pick a newer patch. An exact version keeps every build reproducible; upgrading becomes a deliberate change you review.
+
+   Docs: [`dotnet package add` / `dotnet add package`](https://learn.microsoft.com/dotnet/core/tools/dotnet-package-add), [NuGet package versioning](https://learn.microsoft.com/nuget/concepts/package-versioning).
 6. **Verify the versions** (replaces `grep`):
    ```powershell
    Select-String -Path .\RestaurantErp.Api.csproj -Pattern 'PackageReference'
@@ -395,22 +412,29 @@ Each step says what to do and why. You write the C#; the commands are yours to r
 9. **Add the connection string** to `appsettings.json` (section 5).
 10. **Register the context** in `Program.cs` with `AddDbContext` and `UseSqlite` (section 5).
 11. **Build first.** `dotnet build`. Read any error before continuing; a failing build makes `migrations add` fail.
-12. **Create the migration and the database** (still inside `api\`):
+12. **Create the migration** (still inside `api\`):
     ```powershell
     dotnet ef migrations add InitialCreate
+    ```
+    This only generates C# files in `Migrations\`. **No database exists yet.** Review the `Up` method of `Migrations\*_InitialCreate.cs` against the DDL in section 6 **before** applying it.
+13. **Create the database** by applying the migration:
+    ```powershell
     dotnet ef database update
     ```
-    Open the generated `Migrations\*_InitialCreate.cs` and compare its `Up` method with the DDL in section 6.
-13. **Append the DB ignore rules** (translation of `printf '...' >> ../.gitignore`):
-    ```powershell
-    Add-Content -Path ..\.gitignore -Value '*.db', '*.db-shm', '*.db-wal', '*.db-journal'
-    ```
+    This runs the migration's DDL, creates `erp.db`, and records `InitialCreate` in `__EFMigrationsHistory`. The ignore rules were already verified in step 2, so there is nothing to append to `.gitignore`.
 14. **Confirm the database is ignored:**
     ```powershell
     git check-ignore -v erp.db     # prints the matching rule and path
     git status --short             # must not list erp.db
     ```
-15. **Smoke test (temporary code, written by you).** Right after `builder.Build()` in `Program.cs`, write a block that: opens a DI scope with `CreateScope`; gets the context with `GetRequiredService<AppDbContext>`; adds one `Transaction` (an expense "Beef purchase", `150.00m`, category `CostOfGoodsSold`, today's date via `DateOnly.FromDateTime(DateTime.Today)`); calls `SaveChanges`; then loops over `db.Transactions` and prints every row (format the date with `{t.Date:yyyy-MM-dd}`). Mark it clearly with a comment so you remember to delete it.
+15. **Smoke test (temporary code).** Right after `builder.Build()` in `Program.cs`, a temporary block does the following:
+    - opens a DI scope with `CreateScope`;
+    - gets the context with `GetRequiredService<AppDbContext>`;
+    - adds one `Transaction`: an expense "Beef purchase", `150.00m`, category `CostOfGoodsSold`, today's date via `DateOnly.FromDateTime(DateTime.Today)`;
+    - calls `SaveChanges`;
+    - loops over `db.Transactions` and prints every row, formatting the date with `{t.Date:yyyy-MM-dd}`.
+
+    The block is clearly marked with a comment so it is easy to find and delete in step 18. **In review**, check that it goes through `CreateScope`. Resolving the context from `app.Services` directly throws in Development: "Cannot resolve scoped service … from root provider".
 
     | Element | Why | Docs |
     | --- | --- | --- |
@@ -429,7 +453,7 @@ Each step says what to do and why. You write the C#; the commands are yours to r
       Select-String -Pattern 'Lancamento|Entrada|Saida|Valor|Descricao|Categoria|Custo|Despesa|Fechamento'
     ```
     No output means clean.
-20. **Commit** from the repository root (only when you are ready; Conventional Commits):
+20. **Commit** from the repository root, after your review and approval (Conventional Commits). If other uncommitted changes exist, Claude stages the Stage 1 files explicitly instead of using `git add .` (`CLAUDE.md` section 7):
     ```powershell
     Set-Location ..
     git add .
@@ -466,5 +490,6 @@ Record the outcome here (and in `CLAUDE.md`) once decided.
 | 1 | **Classifier keyword language** | Keywords must match the language you type descriptions in. English keywords (`beef`, `rent`, `electricity`) vs Portuguese keywords (`carne`, `aluguel`, `luz`), or both. Code and comments stay English either way; the keyword list is user data. | Stage 3 |
 | 2 | **CSV format** | US rules (comma separator, `.` decimal) as in section 12, vs the guide's Brazilian style (`;` separator, decimal comma). A pt-BR Excel opens a comma-separated CSV as a single column. Either accept that, or keep `;` and the decimal comma as a deliberate exception for the end user. | Stage 4 |
 | 3 | **UI locale** | Angular default `en-US` (`R$1,234.56`) vs pt-BR number format (`R$ 1.234,56`, the guide's optional step 5.9). | Stage 5 |
+| 4 | **Automated tests** | No automated tests in v1 (manual "Done when" checks plus code review), vs a single test project (for example xUnit) for the classifier and the closing calculator. A test project is a second `.csproj`, which the "do NOT do now" list in `CLAUDE.md` forbids, so choosing it means an explicit override of that rule. Raised on November 1, 2026: now that Claude writes the code, tests would be extra review evidence. | Stage 3 |
 
-Status: all three are **open**.
+Status: all four are **open**.
