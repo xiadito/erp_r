@@ -306,6 +306,26 @@ Until Stage 1 creates it, use **File > Open > Folder** on `C:\dev\erp_r` to brow
 
 Visual Studio's per-user state goes in the `.vs\` folder, which `.gitignore` already excludes.
 
+**Start PostgreSQL before running the API.** The API needs the database server, and what you do depends on the service's startup type (section 6.3):
+
+- **Automatic** (the default after install): nothing to do. Windows starts the service at boot.
+- **Manual**: start it once per work session, before pressing F5 in Visual Studio. Run this from an **(admin)** PowerShell 7 terminal:
+
+  ```powershell
+  Start-Service -Name postgresql-x64-18
+  pg_isready -h localhost -p 5432
+  ```
+
+  Expected: `localhost:5432 - accepting connections`. If you have no admin terminal open, this one-liner opens an elevated window that starts the service and closes:
+
+  ```powershell
+  Start-Process pwsh -Verb RunAs -ArgumentList '-NoProfile -Command Start-Service -Name postgresql-x64-18'
+  ```
+
+  Optionally stop it when you finish: `Stop-Service -Name postgresql-x64-18` **(admin)**.
+
+If the API fails at startup with a connection error, this is the first thing to check (section 12).
+
 Docs: [Solutions and projects](https://learn.microsoft.com/visualstudio/ide/solutions-and-projects-in-visual-studio), [`dotnet sln`](https://learn.microsoft.com/dotnet/core/tools/dotnet-sln).
 
 **Pitfalls:**
@@ -570,7 +590,7 @@ Set-Service -Name postgresql-x64-18 -StartupType Manual
 Start-Service -Name postgresql-x64-18
 ```
 
-The service name in these commands is the one `Get-Service` printed above. **Cost of Manual:** starting a Windows service needs an elevated terminal, so every work session begins with `Start-Service` in an admin terminal. Keep it Automatic unless the idle memory bothers you.
+The service name in these commands is the one `Get-Service` printed above. **Cost of Manual:** starting a Windows service needs an elevated terminal, so every work session begins with `Start-Service` in an admin terminal. Keep it Automatic unless the idle memory bothers you. The per-session startup steps are in section 3.3.
 
 ### 6.4 Create the app's login and database (one time)
 

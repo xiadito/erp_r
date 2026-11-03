@@ -13,6 +13,17 @@ This is a learning project first and a product second.
 
 The rules for this collaboration, the locked decisions, the conventions, and the stage gates are in [`CLAUDE.md`](CLAUDE.md).
 
+## Every time you open the project
+
+The API needs the PostgreSQL server running. If the service is set to **Automatic** (the default), Windows starts it at boot and there is nothing to do. If you set it to **Manual**, run this from an **(admin)** PowerShell 7 terminal before pressing F5 in Visual Studio:
+
+```powershell
+Start-Service -Name postgresql-x64-18
+pg_isready -h localhost -p 5432
+```
+
+Expected: `localhost:5432 - accepting connections`. Optionally stop it when you finish with `Stop-Service -Name postgresql-x64-18` (admin). More options and troubleshooting: [`docs/setup-windows.md`](docs/setup-windows.md) sections 3.3 and 12.
+
 ## Documents
 
 | Document | Purpose |
