@@ -2,7 +2,7 @@
 
 A small ERP that replaces the spreadsheet a family restaurant uses to close its books. It records income and expenses, classifies expenses, closes the month, and exports a CSV.
 
-**Stack:** ASP.NET Core Minimal API on .NET 10, EF Core with SQLite, Angular 22.
+**Stack:** ASP.NET Core Minimal API on .NET 10, EF Core with PostgreSQL, Angular 22.
 
 ## How this project is built
 

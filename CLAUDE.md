@@ -35,7 +35,7 @@ Instructions for AI assistants (Claude Code) working in this repository. Read th
 2. **Small, reviewable increments.** One logical change per diff (for example: model plus migration; one endpoint; one component), readable in about ten minutes. Follow section 4 exactly. No drive-by refactors, no speculative abstractions, no features from the "do NOT do now" list.
 3. **Every change comes with a review guide.** After each increment, cover:
    - **what changed and why**, file by file. Point at the relevant lines instead of repeating the code;
-   - **the concepts it relies on** and the **specific library elements** used (for example `DbContext`, `DbSet<T>`, `ModelBuilder`, `MapGet`, `IServiceCollection`, `inject()`): what each one does, **why it is the right choice** over the alternatives, and **links to official docs** (learn.microsoft.com, angular.dev, sqlite.org, git-scm.com, etc.);
+   - **the concepts it relies on** and the **specific library elements** used (for example `DbContext`, `DbSet<T>`, `ModelBuilder`, `MapGet`, `IServiceCollection`, `inject()`): what each one does, **why it is the right choice** over the alternatives, and **links to official docs** (learn.microsoft.com, angular.dev, postgresql.org, npgsql.org, git-scm.com, etc.);
    - **the SQL bridge**, whenever data is involved: the DDL a migration produces, and the SQL a LINQ query translates to (`ToQueryString()` or logging);
    - **what to check in review**: the specific lines, risks, and edge cases a careful reviewer would look at;
    - **how it was verified** (commands run, output), and **what was not verified**.
@@ -51,7 +51,7 @@ Instructions for AI assistants (Claude Code) working in this repository. Read th
 - Works in **data engineering**. SQL is **intermediate**, not full mastery.
   - Skip hand-holding on basic SQL and relational concepts (tables, keys, joins, `GROUP BY`).
   - **Relate EF Core to SQL**: show the DDL a migration produces, and the SQL a LINQ query translates to (e.g., via `ToQueryString()` or logging), so the owner can map the new tool onto what they already know.
-  - **Still explain** intermediate/advanced topics properly: indexes (and when they help), constraints, transactions and isolation, SQLite type affinity and its limitations (e.g., no native `decimal`), query plans (`EXPLAIN QUERY PLAN`).
+  - **Still explain** intermediate/advanced topics properly: indexes (and when they help), constraints, transactions and isolation, PostgreSQL specifics (strict types, `numeric` precision and rounding, identifier case folding, roles and privileges), query plans (`EXPLAIN` / `EXPLAIN ANALYZE`).
 - **C#, .NET, ASP.NET Core, EF Core, Angular, TypeScript are newer.** Explain from the fundamentals, aimed at reading and judging code: language features, the runtime vs SDK, project files, DI, async/await, signals, etc.
 - **Does not want to spend time writing code.** Time goes to architecture, important decisions, review skill, and broad understanding of the tools.
 - Conversations may happen in Portuguese. See the language rule below.
@@ -73,7 +73,7 @@ v1 scope:
 | Layer | Choice |
 | --- | --- |
 | Backend | **ASP.NET Core Minimal API** on **.NET 10 (LTS)**, **single project** organized by folders |
-| Data | **EF Core + SQLite** (migrations committed) |
+| Data | **EF Core + PostgreSQL 18** via `Npgsql.EntityFrameworkCore.PostgreSQL` (migrations committed) |
 | Frontend | **Angular 22**: zoneless, `OnPush`, **signals**, **Reactive Forms** |
 | API docs | OpenAPI built in + **Swagger UI** via `Swashbuckle.AspNetCore.SwaggerUI` |
 
@@ -81,8 +81,8 @@ v1 scope:
 
 - **Minimal APIs, not controllers**: Microsoft's recommendation for new projects, less ceremony. Concepts transfer to controllers.
 - **One project, folders for organization**: ~5 endpoints do not justify Domain/Application/Infrastructure layers.
-- **`decimal` for money; sums are done in C#**: SQLite has no native decimal, so comparing/ordering/summing decimals *inside the database* is unreliable. Filter by date in the database, load the month, sum in memory.
-  - Never `OrderBy`/`Where`/`Sum` on a decimal column in a query that runs in SQLite.
+- **PostgreSQL, not SQLite** (*changed on November 3, 2026, by the owner's decision*): native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Installed natively on Windows, not in Docker. The app connects as the role `erp_app`, which owns the database `restaurant_erp`. EF Core's default PascalCase names are kept (quote them in hand-written SQL). Full record: `docs/data-model.md` section 13.
+- **`decimal` for money, stored as `numeric(18,2)`**: exact, so SQL may filter, sort, and sum `Amount`. The monthly closing still sums in C# (`MonthlyClosingCalculator`) by design, because a pure function is easier to review. (Before November 3, 2026, SQLite stored decimals as TEXT, and Amount math in SQL was banned.)
 - **Enums stored as int in the DB, serialized as strings in JSON**: compact storage, readable API (`"CostOfGoodsSold"`, not `1`). Enum members get explicit numeric values on purpose. Use `JsonStringEnumConverter`.
 - **Swagger UI via Swashbuckle.AspNetCore.SwaggerUI**: since .NET 9 the template generates the OpenAPI document but no longer ships the UI.
 - **Angular dev proxy instead of CORS**: in development the browser sees the front end and API as the same origin (`proxy.conf.json`). No CORS configuration for now.
@@ -140,7 +140,8 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 | Entity / table / DbSet | `Transaction` / `Transactions` / `DbSet<Transaction> Transactions` |
 | Enums | `TransactionType` (`Income = 1`, `Expense = 2`), `ExpenseCategory` (`CostOfGoodsSold = 1`, `FixedExpense = 2`, `VariableExpense = 3`) |
 | Entity fields | `Id`, `Date`, `Amount`, `Description`, `Type`, `Category` |
-| DbContext / connection string key | `AppDbContext` / `DefaultConnection` |
+| DbContext / connection string key | `AppDbContext` / `DefaultConnection` (value in user secrets, never in `appsettings*.json`) |
+| PostgreSQL database / app login role | `restaurant_erp` / `erp_app` |
 | First migration | `InitialCreate` |
 | Routes | `/api/transactions`, `/api/monthly-closings/{year}/{month}` |
 
@@ -165,14 +166,15 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 ### Domain and data rules
 
 - Money is `decimal`, **always positive**; `TransactionType` alone sets the direction (income vs expense).
-- Enums have **explicit values starting at 1** (0 means "missing"), are stored as **int** in SQLite, and are **strings** in JSON (`JsonStringEnumConverter` with `allowIntegerValues: false`).
-- **Never filter, sort, or sum by `Amount` in a LINQ query that runs in SQLite** (decimal is stored as TEXT). Filter by `Date`/`Id` in the database, then do the math in C# in memory.
+- Enums have **explicit values starting at 1** (0 means "missing"), are stored as **int** in the database, and are **strings** in JSON (`JsonStringEnumConverter` with `allowIntegerValues: false`).
+- `Amount` is `numeric(18,2)`: SQL may filter, sort, and sum it. The monthly closing sums in C# (`MonthlyClosingCalculator`) by design. **Validate 2 decimal places in the API**, because `numeric(18,2)` silently rounds a third one.
 - `Category` applies to **expenses only**. `null` means income, or an expense that is "Uncategorized".
 - Dates are `DateOnly`, ISO-8601 (`yyyy-MM-dd`). A month is the half-open range `[first day, first day of next month)`.
 - Server-side formatting (CSV, logs) always uses `CultureInfo.InvariantCulture`. BRL formatting happens only in the UI (and CSV if the owner decides so).
 - Single currency (BRL), no currency column. Documented assumption.
-- Every model change needs a new migration. Commit `Migrations/`, never `*.db*`.
-- Run `dotnet run` and `dotnet ef` from `api/` so there is exactly one `api/erp.db`.
+- Every model change needs a new migration. Commit `Migrations/`.
+- Hand-written SQL quotes EF Core's PascalCase identifiers: `SELECT "Amount" FROM "Transactions"`.
+- Run `dotnet run`, `dotnet ef`, and `dotnet user-secrets` from `api/` so the tools find the project and its user secrets.
 
 ### API
 
@@ -195,7 +197,7 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 - Format: `type(scope): imperative lowercase subject`, at most 72 characters, no trailing period.
 - Types: `feat`, `fix`, `refactor`, `docs`, `chore`, `test` (also `build`, `ci`, `style`, `perf` if needed). Scopes: `api`, `web`, `docs`.
 - At least one commit per finished stage. Suggested subjects:
-  - Stage 1: `feat(api): add transaction model with SQLite persistence`
+  - Stage 1: `feat(api): add transaction model with PostgreSQL persistence`
   - Stage 2: `feat(api): add create and list-by-month transaction endpoints`
   - Stage 3: `feat(api): add keyword-based category classification and manual correction`
   - Stage 4: `feat(api): add monthly closing summary and CSV export`
@@ -209,13 +211,13 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 The owner develops on **Windows 11**. The original guide targeted Arch Linux; **translate, never copy, Linux/Arch instructions.**
 
 - Default terminal: **Ubuntu (WSL) running zsh with Oh My Zsh (`agnoster` theme)** in Windows Terminal. It is the default profile and the default WSL distro. Shell setup lives in Ubuntu's `~/.zshrc`; apt and `sudo` are fine **inside Ubuntu only**.
-- The repo and the project toolchain (.NET SDK, Node, `dotnet ef`, Git) stay on **Windows**. Run project commands from the **PowerShell 7** (`pwsh`) profile with PowerShell syntax (it supports `&&` and `;` for chaining), or from Ubuntu via `/mnt/c/...` only for non-toolchain chores. Do not install a second .NET/Node inside WSL without the owner's decision, so there is one `api/erp.db` and one set of tool versions.
+- The repo and the project toolchain (.NET SDK, Node, `dotnet ef`, Git) stay on **Windows**. Run project commands from the **PowerShell 7** (`pwsh`) profile with PowerShell syntax (it supports `&&` and `;` for chaining), or from Ubuntu via `/mnt/c/...` only for non-toolchain chores. Do not install a second .NET/Node/PostgreSQL inside WSL without the owner's decision, so there is one database server (PostgreSQL 18 as a Windows service) and one set of tool versions.
 - **Two shells, two syntaxes.**
   - **Commands Claude runs itself** go through the Claude Code app's shell: Windows PowerShell 5.1 or Git Bash. That is not the owner's PowerShell 7. There is no `&&` chaining in 5.1, and the owner's profile is not loaded.
   - **Commands given to the owner** use PowerShell 7 syntax.
 - Windows installs: **winget** (`winget install --id <Id> -e`). Installs and other system changes are run by the owner (section 1, "Roles"). Never suggest `pacman`, `brew`, or `export` / `printf >>` / `source` for Windows-side setup.
 - Paths: Windows style (`C:\dev\erp_r\api`, `%USERPROFILE%\.dotnet\tools`, `$env:USERPROFILE`). Use `\` in shell instructions; forward slashes are fine inside code, config, and URLs.
-- Appending to a file: `Add-Content -Path .gitignore -Value '*.db'` (not `printf >>`).
+- Appending to a file: `Add-Content -Path .gitignore -Value '*.dump'` (not `printf >>`).
 - Environment/PATH changes need a **new terminal** (or restart of VS Code) to take effect.
 - **Line endings**: Git for Windows with `core.autocrlf=true` plus a repo-level `.gitattributes` (`* text=auto`) keeps the repository LF-normalized. `LF will be replaced by CRLF` warnings are harmless. Do not "fix" them by mass-converting files.
 - npm/Angular scripts need `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` if PowerShell blocks `npm.ps1`/`ng.ps1`.
@@ -228,9 +230,9 @@ Quick Linux-to-Windows translations of the original guide:
 | --- | --- |
 | `sudo pacman -S dotnet-sdk aspnet-runtime` | `winget install --id Microsoft.DotNet.SDK.10 -e` |
 | `export PATH=...:$HOME/.dotnet/tools` in `~/.zshrc` | Usually automatic; verify with `dotnet ef --version` (see setup guide if not found) |
-| `printf '*.db\n' >> .gitignore` | `Add-Content .gitignore '*.db'` |
+| `printf '*.db\n' >> .gitignore` | Not needed with PostgreSQL (no database file in the repo). The syntax would be `Add-Content .gitignore '<pattern>'` |
 | `sudo pacman -S nodejs-lts-krypton npm` | Node LTS via `fnm` (see setup guide) |
-| `sudo pacman -S sqlitebrowser` | `winget install --id DBBrowserForSQLite.DBBrowserForSQLite -e` |
+| `sudo pacman -S sqlitebrowser` | Not needed: PostgreSQL replaced SQLite. `winget install --id PostgreSQL.PostgreSQL.18 -e --interactive` installs the server, `psql`, and pgAdmin (setup guide section 6) |
 | `cd .. && git add . && git commit ...` | Same in PowerShell 7 (Claude stages files explicitly instead; section 7) |
 
 ---
@@ -241,7 +243,7 @@ Quick Linux-to-Windows translations of the original guide:
 erp_r/
 ├── CLAUDE.md                  # this file
 ├── README.md
-├── .gitignore                 # dotnet new gitignore + DB files
+├── .gitignore                 # dotnet new gitignore + pg_dump backups
 ├── .gitattributes             # line-ending rules
 ├── .editorconfig              # editor/style rules
 ├── docs/
@@ -254,8 +256,7 @@ erp_r/
 │   ├── Migrations/            # generated by EF Core, COMMITTED
 │   ├── appsettings.json
 │   ├── Program.cs
-│   ├── RestaurantErp.Api.csproj
-│   └── erp.db                 # generated, git-ignored
+│   └── RestaurantErp.Api.csproj   # holds the UserSecretsId; the secret itself is outside the repo
 └── web/                       # Angular 22 app (Stage 5)
 ```
 
@@ -271,8 +272,8 @@ A stage is finished only when its **Done when** passes. Do not skip, do not embe
 
 | Stage | Name | Done when |
 | --- | --- | --- |
-| 0 | Prepare the environment | `dotnet --version` shows `10.x`, `dotnet ef --version` responds, and the rest of the "Verify everything" checklist in `docs/setup-windows.md` passes |
-| 1 | Model the data | A transaction can be inserted into SQLite and read back (EF Core migration `InitialCreate`); full checklist in `docs/data-model.md` |
+| 0 | Prepare the environment | `dotnet --version` shows `10.x`, `dotnet ef --version` responds, PostgreSQL 18 runs with the `erp_app` role and `restaurant_erp` database, and the rest of the "Verify everything" checklist in `docs/setup-windows.md` passes |
+| 1 | Model the data | A transaction can be inserted into PostgreSQL and read back (EF Core migration `InitialCreate`); full checklist in `docs/data-model.md` |
 | 2 | API basics | Create and list a month's transactions through Swagger UI, no front end |
 | 3 | Classification | An expense is classified automatically by keyword rules, and the category can be corrected manually |
 | 4 | Monthly closing + CSV | Request a month and receive the totals and a CSV file that opens correctly in a spreadsheet |
@@ -290,10 +291,11 @@ Per stage (section 1 has the details):
 
 ### Git and database rules
 
-- **Never commit the SQLite database files**: `*.db`, `*.db-shm`, `*.db-wal`, `*.db-journal` (real financial data). Verify `.gitignore` before the first migration is applied.
+- **Never commit database credentials.** The connection string with the `erp_app` password lives only in `dotnet user-secrets` (outside the repo). The owner types the password; **Claude never reads or prints it** (no `dotnet user-secrets list`, no opening `secrets.json`). Before each commit, check that no `appsettings*.json` contains a connection string.
+- **Never commit backups.** `pg_dump` output contains real financial data (`*.dump` is ignored).
 - **Commit the `Migrations/` folder.** Every model change requires a new migration.
 - **Run `dotnet build` before `dotnet ef migrations add`** and read build errors first; a failing build is the most common cause of migration failures.
-- **Keep EF Core package versions aligned with `dotnet-ef`** (all `10.x`). Version mismatch is the #1 cause of strange migration errors. Check `Microsoft.EntityFrameworkCore.Sqlite`, `Microsoft.EntityFrameworkCore.Design`, and `dotnet ef --version`.
+- **Keep EF Core package versions aligned**: every EF Core package on major `10`, and `Microsoft.EntityFrameworkCore.Design` equal to `dotnet ef --version`. `Npgsql.EntityFrameworkCore.PostgreSQL` has its own patch numbers (for example `10.0.3` next to `Design` `10.0.14`); only its major must match. Version mismatch is the #1 cause of strange migration errors.
 - Commit at the end of each stage (and at sensible points inside it) using Conventional Commits.
 - Commit only after the owner has reviewed and approved the change, or explicitly asks for a commit. Never push without being asked. Never commit secrets.
 - Stage files explicitly. Never `git add .` while unrelated changes are present, such as the owner's own uncommitted edits.
@@ -302,7 +304,9 @@ Per stage (section 1 has the details):
 ### Common pitfalls (avoid them in generated code; point them out in review guides)
 
 - `dotnet ef` not found: PATH / new terminal.
-- Model changed but no migration: runtime "no such column" errors.
+- Model changed but no migration: runtime `42703: column "..." does not exist` errors.
+- Unquoted PascalCase names in hand-written SQL: `relation "transactions" does not exist`.
+- Connection errors (wrong password, service stopped, database not owned by `erp_app`): `docs/setup-windows.md` section 12.
 - Screen does not update in Angular: HTTP data stored outside a signal.
 - 404 on `/api/...` from Angular: wrong proxy port, or dev server not restarted after editing `proxy.conf.json`.
 - Node/Angular version errors: check the compatibility table at https://angular.dev/reference/versions.
@@ -313,6 +317,7 @@ Per stage (section 1 has the details):
 2. **CSV format**: US rules (comma separator, `.` decimal) vs the guide's pt-BR style (`;` separator, decimal comma) for spreadsheet apps in pt-BR locales. Decide before Stage 4.
 3. **UI locale**: Angular default `en-US` (`R$1,234.56`) vs pt-BR number format (the guide's optional step 5.9). Decide before Stage 5.
 4. **Automated tests**: with Claude generating the code, a small test project (for example xUnit) would give the owner extra review evidence. The classifier and the closing calculator are the obvious candidates. But "multiple `.csproj` projects" is on the "do NOT do now" list, so this needs the owner's explicit decision. The options are no automated tests in v1 (manual "Done when" checks plus review), or overriding the rule for a single test project. Decide before Stage 3.
+5. **`CHECK ("Amount" > 0)` in the database**: now technically sound with PostgreSQL's `numeric`, but it changes the schema and duplicates the API rule. Decide in the Stage 1 design brief.
 
 ---
 
@@ -320,7 +325,9 @@ Per stage (section 1 has the details):
 
 - .NET / C#: https://learn.microsoft.com/dotnet/ and https://learn.microsoft.com/dotnet/csharp/
 - ASP.NET Core Minimal APIs: https://learn.microsoft.com/aspnet/core/fundamentals/minimal-apis
-- EF Core: https://learn.microsoft.com/ef/core/ (SQLite provider: https://learn.microsoft.com/ef/core/providers/sqlite/)
+- EF Core: https://learn.microsoft.com/ef/core/ (PostgreSQL provider, Npgsql: https://www.npgsql.org/efcore/)
+- PostgreSQL 18: https://www.postgresql.org/docs/18/
+- App secrets in development: https://learn.microsoft.com/aspnet/core/security/app-secrets
 - Angular: https://angular.dev/overview (versions: https://angular.dev/reference/versions)
 - Git / GitHub CLI: https://git-scm.com/doc and https://cli.github.com/manual/
 - MDN (HTTP, HTML, JS): https://developer.mozilla.org/en-US/

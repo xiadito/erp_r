@@ -481,11 +481,8 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# SQLite database files (real financial data)
-*.db
-*.db-shm
-*.db-wal
-*.db-journal
+# PostgreSQL backups made with pg_dump (real financial data)
+*.dump
 
 # Local study notes and reports (auxiliary, not part of the repository)
 study/
