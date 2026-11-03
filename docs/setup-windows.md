@@ -9,7 +9,7 @@ Step-by-step installation of **every tool** the Restaurant ERP project needs, fr
 0. [How to use this guide](#0-how-to-use-this-guide)
 1. [Prerequisites](#1-prerequisites)
 2. [Git and GitHub CLI](#2-git-and-github-cli)
-3. [Visual Studio Code and extensions](#3-visual-studio-code-and-extensions)
+3. [Visual Studio 2026](#3-visual-studio-2026)
 4. [.NET 10 SDK, dev certificate, and dotnet-ef](#4-net-10-sdk-dev-certificate-and-dotnet-ef)
 5. [Node.js (via fnm) and Angular CLI 22](#5-nodejs-via-fnm-and-angular-cli-22)
 6. [PostgreSQL 18](#6-postgresql-18)
@@ -39,11 +39,11 @@ Step-by-step installation of **every tool** the Restaurant ERP project needs, fr
 | Claude Code (desktop app) | Writes the code and runs the project commands; you review and decide (`CLAUDE.md` section 1) | Now (already installed) |
 | Windows Terminal, PowerShell 7 | Modern shell and terminal for every command | Now |
 | Git, GitHub CLI | Version control, GitHub auth, later CI/CD | Now |
-| VS Code (+ extensions) | Main editor for C# and Angular | Now |
+| Visual Studio 2026 Community (ASP.NET and web development workload) | The IDE for C# and Angular: read, navigate, debug, run | Now |
 | .NET 10 SDK, `dotnet-ef` | Build/run the API, EF Core migrations | Stage 0-1 |
 | Node.js (fnm), Angular CLI 22 | Build/run the Angular front end | Stage 5 |
 | PostgreSQL 18 (server, `psql`, pgAdmin 4) | The database, plus tools to inspect it | Stage 0-1 |
-| Swagger UI (in project), REST Client / Bruno | Test the API | Stage 2 |
+| Swagger UI (in project), `.http` files in Visual Studio / Bruno | Test the API | Stage 2 |
 | WSL 2, Docker Desktop, Azure CLI, GitHub Actions | Containers, deployment, CI/CD | **After v1 is validated** |
 
 > **Deployment tooling is installed up front but only USED after v1 is validated.** The project rule (see "Do NOT do now" in `CLAUDE.md`) is: no Docker, deploy, or CI/CD until a full month has been closed in the system without going back to the spreadsheet. Installing now just saves setup time later.
@@ -233,74 +233,85 @@ Docs: [GitHub CLI](https://cli.github.com/), [`gh auth login`](https://cli.githu
 
 ---
 
-## 3. Visual Studio Code and extensions
+## 3. Visual Studio 2026
 
-### 3.1 VS Code
+**What/why:** the project's only IDE (decided November 3, 2026, replacing VS Code). You use it for both the C# API and the Angular app. You don't write much code yourself (Claude does), so here the IDE is mainly for **reading, navigating, debugging, and running** the code. Its strengths are:
+- the strongest .NET debugger: pause inside an endpoint and inspect the request, the `DbContext`, and the DI services;
+- IntelliSense that can step into .NET source;
+- built-in tools for NuGet, user secrets, `.http` files, and Git.
 
-**What/why:** the primary editor for both the C# API and the Angular app.
+**Community** edition is free for individuals (verify the license terms for commercial use: https://visualstudio.microsoft.com/license-terms/).
 
-```powershell
-winget install --id Microsoft.VisualStudioCode -e
-```
+### 3.1 Install, or add the web workload
 
-Reopen the terminal and verify the `code` command is on `PATH`:
+A **workload** is a bundle of Visual Studio components for one kind of development. This project needs **ASP.NET and web development** (`Microsoft.VisualStudio.Workload.NetWeb`). It brings:
+- the ASP.NET Core and Web API project tools;
+- the .NET SDK;
+- `.http` file support;
+- the JavaScript/TypeScript tooling used for the Angular app in Stage 5 (verify then).
 
-```powershell
-code --version
-```
-
-Expected: three lines, the first like `1.1xx.x`.
-
-Official installer (alternative): https://code.visualstudio.com/Download. If you use it, keep **Add to PATH** checked.
-
-Docs: [VS Code on Windows](https://code.visualstudio.com/docs/setup/windows).
-
-### 3.2 Recommended extensions
-
-Extensions are installed from the command line with `code --install-extension <publisher.id>` (IDs are case-insensitive).
+**If Visual Studio 2026 is not installed:**
 
 ```powershell
-$extensions = @(
-  'ms-dotnettools.csdevkit',            # C# Dev Kit (Solution Explorer, test explorer); pulls in the C# extension
-  'ms-dotnettools.csharp',              # C# language support (IntelliSense, debugging)
-  'angular.ng-template',                # Angular Language Service
-  'editorconfig.editorconfig',          # Applies .editorconfig rules
-  'esbenp.prettier-vscode',             # Formatter commonly used in Angular projects
-  'ms-ossdata.vscode-pgsql',            # PostgreSQL: connect, browse tables, run queries
-  'humao.rest-client',                  # Send requests from .http files
-  'ms-azuretools.vscode-docker',        # Docker (used after v1)
-  'github.vscode-github-actions',       # GitHub Actions workflows (used after v1)
-  'github.vscode-pull-request-github',  # Pull requests and issues
-  'ms-vscode-remote.remote-wsl',        # Work inside WSL (used with Docker)
-  'ms-vscode.powershell',               # PowerShell language support
-  'ms-azuretools.vscode-azureappservice'# Azure App Service (used after v1)
-)
-$extensions | ForEach-Object { code --install-extension $_ }
-code --list-extensions
+winget install --id Microsoft.VisualStudio.Community -e --override "--add Microsoft.VisualStudio.Workload.NetWeb --includeRecommended --passive"
 ```
 
-| Extension | Why |
-| --- | --- |
-| C# Dev Kit + C# | IntelliSense, debugging, project/solution management for .NET. |
-| Angular Language Service | Type-checks and autocompletes Angular templates. |
-| EditorConfig | Makes VS Code obey the repo's `.editorconfig`. |
-| Prettier | Consistent formatting for TypeScript/HTML/CSS/JSON. |
-| PostgreSQL (Microsoft) | Query `restaurant_erp` without leaving the editor. pgAdmin (section 6) is the full alternative. |
-| REST Client | Runs the `RestaurantErp.Api.http` file generated by the template. |
-| Docker, GitHub Actions, WSL, Azure App Service | Used only after v1 is validated. |
+`--override` passes the arguments straight to the Visual Studio installer. `--add` selects the workload, `--includeRecommended` adds its recommended components, and `--passive` shows progress without asking questions.
 
-> **Licensing note:** C# Dev Kit is free for individuals, students, and open-source use under its own license terms; check https://code.visualstudio.com/docs/csharp/get-started if you use it commercially.
+**If Visual Studio 2026 is already installed** (your case on November 3, 2026: it had only the game-development and C++ workloads):
+1. Close Visual Studio.
+2. Open **Visual Studio Installer** from the Start menu.
+3. Click **Modify** on *Visual Studio Community 2026*.
+4. Check **ASP.NET and web development**, then click **Modify**.
 
-Docs: [Extension Marketplace: command line](https://code.visualstudio.com/docs/configure/extensions/extension-marketplace), [C# in VS Code](https://code.visualstudio.com/docs/csharp/get-started), [Angular Language Service](https://angular.dev/tools/language-service).
+The command-line equivalent **(admin)**:
 
-**Pitfalls:** if an ID fails with "extension not found", search for it in the Extensions view (it may have been renamed) and use the ID shown on its page. Restart VS Code after installing C# Dev Kit.
+```powershell
+& "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe" modify --installPath "C:\Program Files\Microsoft Visual Studio\18\Community" --add Microsoft.VisualStudio.Workload.NetWeb --includeRecommended --passive
+```
 
-### 3.3 Optional alternatives (not required)
+Verify:
 
-- **Visual Studio 2026 Community** (free for individuals): `winget install --id Microsoft.VisualStudio.Community -e`; select the **ASP.NET and web development** workload. https://visualstudio.microsoft.com/
-- **JetBrains Rider** (free for non-commercial use, verify current terms): `winget install --id JetBrains.Rider -e`. https://www.jetbrains.com/rider/
+```powershell
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+& $vswhere -latest -property catalog_productDisplayVersion
+& $vswhere -latest -requires Microsoft.VisualStudio.Workload.NetWeb -property displayName
+```
 
-This guide and the project are written around VS Code; stay with it unless you have a reason.
+Expected: a version such as `18.11.x`, then `Visual Studio Community 2026`. **If the second command prints nothing, the workload is missing.** `vswhere` is Microsoft's tool for querying Visual Studio installs.
+
+- **About the .NET SDK.** The workload installs a .NET SDK into the same `C:\Program Files\dotnet` folder as the SDK from section 4.1. `dotnet --list-sdks` may then show two `10.0.x` entries; that is normal. The project commands still use the `dotnet` CLI from the terminal.
+- **Optional, after v1:** the **Azure development** workload, for publishing to Azure App Service (section 8.3).
+
+Docs: [Install Visual Studio](https://learn.microsoft.com/visualstudio/install/install-visual-studio), [Modify Visual Studio](https://learn.microsoft.com/visualstudio/install/modify-visual-studio), [Command-line parameters](https://learn.microsoft.com/visualstudio/install/use-command-line-parameters-to-install-visual-studio), [Workload and component IDs (Community)](https://learn.microsoft.com/visualstudio/install/workload-component-id-vs-community).
+
+### 3.2 Settings for this project
+
+- **Terminal: use PowerShell 7.** The built-in terminal (**View > Terminal**) opens *Developer PowerShell*, which is Windows PowerShell 5.1 by default. 5.1 has no `&&`, and it doesn't load your PowerShell 7 profile, so `fnm` and `node` are missing there. To fix it:
+  1. Go to **Tools > Options > Environment > Terminal**.
+  2. Add a profile named `PowerShell 7` with the shell path `C:\Program Files\PowerShell\7\pwsh.exe`.
+  3. Click **Set as Default**.
+
+  The menu path may differ slightly in 2026; search Options for "Terminal".
+- **EditorConfig: nothing to install.** Visual Studio applies the repo's `.editorconfig` (section 9.3) natively.
+- **Git and GitHub: built in** (the **Git** menu and the **Git Changes** window). Sign in with **File > Account Settings > Add a GitHub account**. Keep using `gh` (section 2.2) for pull requests from the terminal.
+- **EF Core: use the `dotnet ef` CLI in the terminal**, not the Package Manager Console. The console's `Add-Migration` / `Update-Database` commands need an extra package (`Microsoft.EntityFrameworkCore.Tools`), and all project docs use `dotnet ef`.
+- **PostgreSQL: use pgAdmin (section 6.5).** Visual Studio's Server Explorer and SQL Server Object Explorer are built for SQL Server, not PostgreSQL.
+
+### 3.3 Opening the project
+
+From Stage 1 on, the repository root holds **`RestaurantErp.slnx`**, a **solution file** (decided November 3, 2026). A solution is Visual Studio's container for projects. It lists `api\RestaurantErp.Api.csproj` and, from Stage 5, possibly the Angular app. `.slnx` is the XML solution format and the default of `dotnet new sln` in .NET 10. Open the project by double-clicking `RestaurantErp.slnx`, or with **File > Open > Project/Solution**.
+
+Until Stage 1 creates it, use **File > Open > Folder** on `C:\dev\erp_r` to browse the docs.
+
+Visual Studio's per-user state goes in the `.vs\` folder, which `.gitignore` already excludes.
+
+Docs: [Solutions and projects](https://learn.microsoft.com/visualstudio/ide/solutions-and-projects-in-visual-studio), [`dotnet sln`](https://learn.microsoft.com/dotnet/core/tools/dotnet-sln).
+
+**Pitfalls:**
+- **"The project requires a newer .NET SDK" or Web API templates are missing:** the workload is not installed (section 3.1).
+- **The integrated terminal can't find `node`, `fnm`, or `&&`:** it is still Windows PowerShell 5.1 (section 3.2).
+- **Angular in Visual Studio is less polished than the .NET side.** Template IntelliSense and Angular-specific diagnostics are weaker than in VS Code with the Angular Language Service. This was accepted on purpose to work in one IDE. Recheck in Stage 5 and raise it if it gets in the way.
 
 ---
 
@@ -438,7 +449,7 @@ Alternative: [nvm-windows](https://github.com/coreybutler/nvm-windows) (a separa
 winget install --id Schniz.fnm -e
 ```
 
-Reopen the terminal, then enable it in your PowerShell profile so every new terminal (including VS Code's integrated terminal) uses it:
+Reopen the terminal, then enable it in your PowerShell profile so every new PowerShell 7 terminal (including Visual Studio's integrated terminal once it is set to PowerShell 7, section 3.2) uses it:
 
 ```powershell
 # Create the profile file if it does not exist, then open it
@@ -472,7 +483,7 @@ Docs: [fnm README](https://github.com/Schniz/fnm), [Node.js downloads](https://n
 **Pitfalls:**
 - `fnm: command not found` after install: open a new terminal.
 - `node` not found after fnm install: the profile line is missing, or the execution policy blocks the profile (section 1.5). Run `$PROFILE` to see its path and `Get-ExecutionPolicy -List`.
-- VS Code terminal uses a different `node`: restart VS Code after editing the profile.
+- Visual Studio's terminal can't find `node`: it is still Windows PowerShell 5.1 (section 3.2), or Visual Studio was open while you edited the profile. Restart it.
 
 ### 5.3 Angular CLI 22
 
@@ -622,9 +633,9 @@ If you unchecked pgAdmin in the wizard: `winget install --id PostgreSQL.pgAdmin 
 
 Nothing to install. In Stage 2 the project adds `Swashbuckle.AspNetCore.SwaggerUI`, and the API serves an interactive page at `/swagger` in development. Docs: [OpenAPI in ASP.NET Core](https://learn.microsoft.com/aspnet/core/fundamentals/openapi/overview).
 
-### 7.2 VS Code REST Client (installed in section 3)
+### 7.2 `.http` files in Visual Studio (built in)
 
-The `dotnet new webapi` template generates a `RestaurantErp.Api.http` file. With the **REST Client** extension, click **Send Request** above any request in that file. Requests live in the repo and are reviewable in Git.
+The `dotnet new webapi` template generates a `RestaurantErp.Api.http` file. Visual Studio runs it natively: open the file and click **Send request** above any request; the response appears next to it. **View > Other Windows > Endpoints Explorer** lists the API's endpoints and can generate requests into the file. Requests live in the repo and are reviewable in Git. Docs: [Use .http files in Visual Studio](https://learn.microsoft.com/aspnet/core/test/http-files).
 
 ### 7.3 Optional: Bruno or Postman
 
@@ -720,7 +731,7 @@ Docs: [Install Azure CLI on Windows](https://learn.microsoft.com/cli/azure/insta
 **What/why:** GitHub's built-in automation. Later it will run `dotnet build`/tests and deploy on push. **There is nothing to install**: workflows are YAML files under `.github/workflows/`, executed by GitHub. You already have the tools to work with it:
 
 - `gh` (section 2.2): `gh run list`, `gh run watch`, `gh workflow list`
-- The **GitHub Actions** VS Code extension (section 3.2)
+- Visual Studio's **Publish** wizard, which can generate a GitHub Actions workflow for Azure App Service (with the Azure workload, section 3.1)
 
 Docs: [GitHub Actions documentation](https://docs.github.com/actions), [Building and testing .NET](https://docs.github.com/actions/use-cases-and-examples/building-and-testing/building-and-testing-net).
 
@@ -758,10 +769,9 @@ Then:
 Set-Location C:\dev\erp_r
 git status
 git remote -v
-code .
 ```
 
-Expected: `On branch main`, a clean working tree, and `origin` pointing at GitHub.
+Expected: `On branch main`, a clean working tree, and `origin` pointing at GitHub. Open the folder in Visual Studio with **File > Open > Folder**; from Stage 1 on, open `RestaurantErp.slnx` instead (section 3.3).
 
 ### 9.3 Repository-level files
 
@@ -798,7 +808,7 @@ Docs: [gitattributes](https://git-scm.com/docs/gitattributes), [GitHub: configur
 
 **`.editorconfig`: editor and style rules**
 
-Tells every editor (VS Code with the EditorConfig extension, Visual Studio, Rider) and the .NET compiler how to format and which style rules to apply (indentation, final newline, C# naming and `var` preferences).
+Tells every editor (Visual Studio natively, other editors through plugins) and the .NET compiler how to format and which style rules to apply (indentation, final newline, C# naming and `var` preferences).
 
 ```powershell
 dotnet new editorconfig
@@ -848,7 +858,9 @@ Show-Version 'winget'       { winget --version }
 Show-Version 'PowerShell'   { $PSVersionTable.PSVersion.ToString() }
 Show-Version 'Git'          { git --version }
 Show-Version 'GitHub CLI'   { gh --version }
-Show-Version 'VS Code'      { code --version }
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+Show-Version 'Visual Studio' { & $vswhere -latest -property catalog_productDisplayVersion }
+Show-Version 'VS web workload' { & $vswhere -latest -requires Microsoft.VisualStudio.Workload.NetWeb -property displayName }
 
 Write-Host "=== .NET ===" -ForegroundColor Cyan
 Show-Version '.NET SDK'     { dotnet --version }
@@ -877,7 +889,6 @@ Show-Version 'git user'     { git config --global user.name }
 Show-Version 'git email'    { git config --global user.email }
 Show-Version 'autocrlf'     { git config --global core.autocrlf }
 Show-Version 'gh auth'      { gh auth status 2>&1 | Select-String 'Logged in' }
-Write-Host "Extensions:" ; code --list-extensions
 ```
 
 ### Expected output
@@ -889,7 +900,8 @@ Write-Host "Extensions:" ; code --list-extensions
 | PowerShell | `7.x.x` |
 | Git | `git version 2.x.x.windows.x` |
 | GitHub CLI | `gh version 2.x.x` |
-| VS Code | `1.1xx.x` (first line) |
+| Visual Studio | `18.x.x` |
+| VS web workload | `Visual Studio Community 2026` (an empty value means the workload is missing, section 3.1) |
 | .NET SDK | `10.0.xxx` |
 | dotnet-ef | `10.0.x` |
 | Dev cert | `A valid HTTPS certificate with a trusted root was found.` |
@@ -907,7 +919,6 @@ Write-Host "Extensions:" ; code --list-extensions
 | git user / email | your name and email |
 | autocrlf | `true` |
 | gh auth | `Logged in to github.com account <you>` |
-| Extensions | the list from section 3.2 |
 
 ---
 
@@ -917,8 +928,8 @@ Stage 0 is complete when **all** of the following are true on your Windows machi
 
 1. `dotnet --version` shows `10.x` **and** `dotnet ef --version` responds with `10.x`.
 2. `node --version` shows a version inside Angular 22's supported range (24.13.1 or newer for Node 24) **and** `ng version` shows `Angular CLI: 22.x`.
-3. `git --version`, `gh auth status` (logged in), and `code --version` all succeed.
-4. The repository is cloned at `C:\dev\erp_r` (outside OneDrive), opens in VS Code, and `git status` works.
+3. `git --version` and `gh auth status` (logged in) succeed, and Visual Studio 2026 has the **ASP.NET and web development** workload (section 3.1 verify step prints `Visual Studio Community 2026`).
+4. The repository is cloned at `C:\dev\erp_r` (outside OneDrive), opens in Visual Studio (**File > Open > Folder**), and `git status` works.
 5. The root `.gitignore`, `.gitattributes`, and `.editorconfig` exist.
 6. PostgreSQL 18 is running (`pg_isready` accepts connections), the role `erp_app` and the `UTF8` database `restaurant_erp` exist, and the login test at the end of section 6.4 prints `erp_app | restaurant_erp`.
 7. The "Verify everything" script in section 10 prints a version for every tool without `NOT FOUND` (the deployment tools may be skipped if you chose to postpone them, but they are recommended now).
@@ -931,11 +942,12 @@ Then start Stage 1 (see [`data-model.md`](data-model.md) section 11).
 
 | Symptom | Likely cause and fix |
 | --- | --- |
-| `X is not recognized as a cmdlet, function, ...` right after install | `PATH` not refreshed. Close **all** terminals (and VS Code) and open a new one. |
+| `X is not recognized as a cmdlet, function, ...` right after install | `PATH` not refreshed. Close **all** terminals (and Visual Studio) and open a new one. |
 | `dotnet ef` not found | `%USERPROFILE%\.dotnet\tools` not on `PATH` (section 4.3), or the tool was not installed. |
 | Strange errors in `dotnet ef migrations add` | An EF Core package is not on major `10` (or `Microsoft.EntityFrameworkCore.Design` differs from `dotnet-ef`), or the project does not build (`dotnet build`). |
 | `running scripts is disabled on this system` | Execution policy (section 1.5). |
-| `node`/`ng` not found in VS Code terminal only | Restart VS Code after editing `$PROFILE` (section 5.2). |
+| `node`/`ng` not found in Visual Studio's terminal only | The terminal is Windows PowerShell 5.1: set PowerShell 7 as default (section 3.2), then restart Visual Studio. |
+| ASP.NET Core templates missing in Visual Studio | The **ASP.NET and web development** workload is not installed (section 3.1). |
 | `ng new` fails with a Node version error | Node is outside Angular 22's table. `fnm install 24` and `fnm default 24`. |
 | `LF will be replaced by CRLF` | Informational with `core.autocrlf=true`. Ignore. |
 | `Filename too long` | Enable long paths (sections 1.6 and 2.1). |
@@ -962,7 +974,7 @@ Then start Stage 1 (see [`data-model.md`](data-model.md) section 11).
 | Deploy target | **Azure App Service** (via Azure CLI and GitHub Actions) | Native ASP.NET Core hosting, GitHub Actions integration, and a free tier for a portfolio demo. Not used until v1 is validated. |
 | Database | **PostgreSQL 18**, native Windows install (not Docker), app role `erp_app` owning `restaurant_erp` | Decided November 3, 2026, replacing SQLite: native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Docker is on the "do NOT do now" list, so the server is installed directly. |
 | Containers | WSL 2 + Docker Desktop | Standard Windows container setup; free for personal use. |
-| Editor | VS Code | Covers both C# and Angular; Visual Studio 2026 Community and Rider are optional alternatives. |
+| IDE | **Visual Studio 2026 Community only** (decided November 3, 2026, replacing VS Code), with a committed `RestaurantErp.slnx` at the repo root | The strongest .NET debugging and tooling for an owner who mainly reads, debugs, and reviews; already installed. Accepted cost: Angular support is weaker than VS Code's (revisit in Stage 5 if it gets in the way). |
 
 ### Could not be fully verified at writing time (October 19, 2026)
 
@@ -972,9 +984,9 @@ The documentation sites (learn.microsoft.com, angular.dev, nodejs.org) could not
 - **Angular 22 supported Node.js range** (`^22.22.0 || ^24.13.1 || ^26.0.0`, TypeScript `>=6.0.0 <6.1.0`) came from the `next.angular.dev` copy of the versions page; confirm on https://angular.dev/reference/versions. The exact `@angular/cli` 22.x patch was not confirmed.
 - **Node.js release status**: Node 24 leaving Active LTS around October 20, 2026 (still supported through April 2028) and Node 26 becoming LTS around October 28, 2026 come from secondary sources; confirm on the Node.js release schedule. npm `11.x` for Node 24 is assumed.
 - That the Node.js download page currently recommends **fnm** for Windows.
-- *Checked November 3, 2026:* `PostgreSQL.PostgreSQL.18` (version `18.6-5`, the EDB installer) and `PostgreSQL.pgAdmin` (`9.19`) exist in winget. **Not confirmed:** the exact service name `postgresql-x64-18` (check with `Get-Service postgresql*`), that the installer leaves `bin` off `PATH`, the default database encoding on a Portuguese Windows (section 6.4 has you check it), and the VS Code extension ID `ms-ossdata.vscode-pgsql`.
-- winget IDs not independently confirmed in this session: `Bruno.Bruno`, `Postman.Postman`, `JetBrains.Rider`, `Schniz.fnm` (seen in a community guide), `OpenJS.NodeJS.LTS`, `Docker.DockerDesktop`, `Microsoft.WindowsTerminal`, `Microsoft.PowerShell`, `Git.Git`, `GitHub.cli`, `Microsoft.VisualStudioCode`. Confirmed by sources: `Microsoft.DotNet.SDK.10`, `Microsoft.AzureCLI`, `Microsoft.VisualStudio.Community`. Check any ID with `winget show --id <Id>`.
-- VS Code extension IDs were written from knowledge, not looked up; if one fails, search the Extensions view.
+- *Checked November 3, 2026:* `PostgreSQL.PostgreSQL.18` (version `18.6-5`, the EDB installer) and `PostgreSQL.pgAdmin` (`9.19`) exist in winget. **Not confirmed:** the exact service name `postgresql-x64-18` (check with `Get-Service postgresql*`), that the installer leaves `bin` off `PATH`, and the default database encoding on a Portuguese Windows (section 6.4 has you check it).
+- *Checked November 3, 2026:* winget ID `Microsoft.VisualStudio.Community` is **Visual Studio Community 2026** (`18.11.3`); `vswhere` and the `Microsoft.VisualStudio.Workload.NetWeb` workload ID work on this machine; `dotnet new sln` defaults to `slnx`. **Not confirmed:** the 2026 menu path for the terminal settings (section 3.2), and how much Angular template support the web workload gives (check in Stage 5).
+- winget IDs not independently confirmed in this session: `Bruno.Bruno`, `Postman.Postman`, `Schniz.fnm` (seen in a community guide), `OpenJS.NodeJS.LTS`, `Docker.DockerDesktop`, `Microsoft.WindowsTerminal`, `Microsoft.PowerShell`, `Git.Git`, `GitHub.cli`. Confirmed by sources: `Microsoft.DotNet.SDK.10`, `Microsoft.AzureCLI`, `Microsoft.VisualStudio.Community`. Check any ID with `winget show --id <Id>`.
 - *Resolved November 1, 2026:* the documented form for "latest of a major/minor" is `--version 10.0.*` (`Major.Minor.*`), not the `10.*` this guide used before. Section 4.3 now uses `10.0.*`. To pin one exact release instead, use a full version such as `--version 10.0.14` (pick the latest from https://www.nuget.org/packages/dotnet-ef).
 - Docker Desktop licensing thresholds (fewer than 250 employees and under $10 million revenue for the free business tier) were confirmed from Docker's license page via search; re-read before any commercial use.
 - Windows 10 specifics (end of mainstream support October 14, 2025; per-tool minimum builds).

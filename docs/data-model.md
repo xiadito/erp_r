@@ -201,12 +201,21 @@ It contains a password, so it must **never be committed**. In particular, it sta
 
 Who does what in Stage 1 (section 11):
 1. **Claude** runs `dotnet user-secrets init` (it changes the `.csproj`, so it is part of the reviewed diff).
-2. **You** run the `set` command, typing the password yourself. Use **Windows Terminal**, not the Claude app's Terminal panel, which Claude can read:
-   ```powershell
-   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"
-   ```
-   PSReadLine 2.2 and later does not save lines containing the word `password` to the history file (verify on your machine with `Get-Content (Get-PSReadLineOption).HistorySavePath -Tail 5`).
-3. **Claude never reads or prints the secret.** It does not run `dotnet user-secrets list` and does not open `secrets.json`. It only runs commands that use the string, such as `dotnet ef database update`.
+2. **You** store the connection string, typing the password yourself. Either way works:
+   - **In Visual Studio:** right-click the `RestaurantErp.Api` project in Solution Explorer, choose **Manage User Secrets**, and paste this into the `secrets.json` that opens:
+     ```json
+     {
+       "ConnectionStrings": {
+         "DefaultConnection": "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"
+       }
+     }
+     ```
+   - **In a terminal:** use Windows Terminal or Visual Studio's terminal, not the Claude app's Terminal panel, which Claude can read:
+     ```powershell
+     dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"
+     ```
+     PSReadLine 2.2 and later does not save lines containing the word `password` to the history file (verify on your machine with `Get-Content (Get-PSReadLineOption).HistorySavePath -Tail 5`).
+3. **Claude never reads or prints the secret.** It does not run `dotnet user-secrets list` and does not open `secrets.json`. If you use **Manage User Secrets** in Visual Studio, that file opens in your editor, not Claude's. It only runs commands that use the string, such as `dotnet ef database update`.
 
 Always run `dotnet run`, `dotnet ef`, and `dotnet user-secrets` from `api/`. These commands look for the project file in the current folder, and the secrets belong to that project.
 
@@ -343,6 +352,7 @@ Accepted addition to the original guide: `HasPrecision(18, 2)` on `Amount` (docu
 
 ```
 erp_r/
+├── RestaurantErp.slnx                       solution file for Visual Studio (Stage 1; committed)
 ├── .gitignore
 ├── .gitattributes
 ├── .editorconfig
@@ -387,7 +397,7 @@ erp_r/
 
 1. `dotnet build` succeeds with 0 errors.
 2. `Npgsql.EntityFrameworkCore.PostgreSQL` and `Microsoft.EntityFrameworkCore.Design` are both on major version `10`, and `Microsoft.EntityFrameworkCore.Design` matches `dotnet ef --version` (step 5 explains why the two packages have different patch numbers).
-3. `api\Migrations\` contains `<timestamp>_InitialCreate.cs`, `<timestamp>_InitialCreate.Designer.cs`, and `AppDbContextModelSnapshot.cs`.
+3. `api\Migrations\` contains `<timestamp>_InitialCreate.cs`, `<timestamp>_InitialCreate.Designer.cs`, and `AppDbContextModelSnapshot.cs`. `RestaurantErp.slnx` at the root lists the API project and opens in Visual Studio.
 4. The database `restaurant_erp` has the table `Transactions` with the columns from section 6 and the index `IX_Transactions_Date`.
 5. Smoke test: the first `dotnet run` prints 1 row; the second run prints 2 rows (proof of persistence).
 6. The smoke-test block is removed and the project still builds. The connection string is in user secrets only: no `ConnectionStrings` section in any `appsettings*.json`, and no password anywhere in `git diff`.
@@ -399,11 +409,21 @@ erp_r/
 Each step says what happens and why.
 - **Claude performs the steps** (code and commands) and reports each result in a review guide (`CLAUDE.md` section 1).
 - **You review the results and do the acceptance part of "Done when"**: run the app twice, look at the `Transactions` table in pgAdmin or `psql`, and read the migration.
-- Stage 1 has no installs or other system-changing steps. **Steps that need the `erp_app` password are yours** (steps 2, 9b, and 17), because Claude never handles it. Run them in Windows Terminal, not the Claude app's Terminal panel, which Claude can read.
+- Stage 1 has no installs or other system-changing steps. **Steps that need the `erp_app` password are yours** (steps 2, 9b, and 17), because Claude never handles it. Run them in Windows Terminal or Visual Studio's terminal, not the Claude app's Terminal panel, which Claude can read.
 
 1. **Verify the toolchain and the server.** `dotnet --version` should print `10.x`; `dotnet ef --version` should respond; `pg_isready -h localhost -p 5432` should print "accepting connections". If not, go back to [`setup-windows.md`](setup-windows.md) (sections 4 and 6).
 2. **Verify the database from Stage 0.** Run `psql -U erp_app -h localhost -d restaurant_erp -c "SELECT current_user, current_database();"`. It asks for the `erp_app` password, so **you** run it and report the result. It must print `erp_app | restaurant_erp`. If it fails, finish `setup-windows.md` section 6.4 first. The root `.gitignore` already exists from Stage 0; do not run `dotnet new gitignore` again (on an existing file it exits with code 73; with `--force` it overwrites your file).
-3. **Create the API project.** `dotnet new webapi -n RestaurantErp.Api -o api`, then `Set-Location api`. Read [`dotnet new` templates](https://learn.microsoft.com/dotnet/core/tools/dotnet-new-sdk-templates#web-api) to see what was generated.
+3. **Create the API project and the solution**, from the repository root:
+   ```powershell
+   dotnet new webapi -n RestaurantErp.Api -o api
+   dotnet new sln -n RestaurantErp
+   dotnet sln RestaurantErp.slnx add api\RestaurantErp.Api.csproj
+   Set-Location api
+   ```
+   - `dotnet new sln` creates `RestaurantErp.slnx`, the XML solution format, which is the default in .NET 10.
+   - `dotnet sln add` registers the project in it, so double-clicking the file opens the API in Visual Studio (`setup-windows.md` section 3.3).
+
+   Read [`dotnet new` templates](https://learn.microsoft.com/dotnet/core/tools/dotnet-new-sdk-templates#web-api) and [`dotnet sln`](https://learn.microsoft.com/dotnet/core/tools/dotnet-sln) to see what was generated.
 4. **Clean `Program.cs`.** Remove the WeatherForecast sample and `app.UseHttpsRedirection();`. Keep the OpenAPI lines. Run `dotnet build` to confirm you did not break anything.
 5. **Add the EF Core packages**, both pinned to an exact `10.0.x` version:
    ```powershell
@@ -426,7 +446,7 @@ Each step says what happens and why.
 8. **Write `Data\AppDbContext.cs`** (section 4). Namespace `RestaurantErp.Api.Data`.
 9. **Store the connection string in user secrets** (section 5):
    - a. **Claude** runs `dotnet user-secrets init` in `api\`. If the `.csproj` already has a `<UserSecretsId>`, this changes nothing.
-   - b. **You** run `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"` in `api\`, then tell Claude it is done. Claude does not list or read the secret.
+   - b. **You** store the connection string, either with **Manage User Secrets** in Visual Studio or with `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"` in `api\` (both in section 5), then tell Claude it is done. Claude does not list or read the secret.
 10. **Register the context** in `Program.cs` with `AddDbContext` and `UseNpgsql`, including the fail-fast check for a missing connection string (section 5).
 11. **Build first.** `dotnet build`. Read any error before continuing; a failing build makes `migrations add` fail.
 12. **Create the migration** (still inside `api\`):

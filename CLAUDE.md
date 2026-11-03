@@ -76,6 +76,7 @@ v1 scope:
 | Data | **EF Core + PostgreSQL 18** via `Npgsql.EntityFrameworkCore.PostgreSQL` (migrations committed) |
 | Frontend | **Angular 22**: zoneless, `OnPush`, **signals**, **Reactive Forms** |
 | API docs | OpenAPI built in + **Swagger UI** via `Swashbuckle.AspNetCore.SwaggerUI` |
+| IDE | **Visual Studio 2026 Community** (ASP.NET and web development workload) for both the API and Angular; `RestaurantErp.slnx` at the repo root |
 
 ### Locked decisions (and why)
 
@@ -84,6 +85,7 @@ v1 scope:
 - **PostgreSQL, not SQLite** (*changed on November 3, 2026, by the owner's decision*): native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Installed natively on Windows, not in Docker. The app connects as the role `erp_app`, which owns the database `restaurant_erp`. EF Core's default PascalCase names are kept (quote them in hand-written SQL). Full record: `docs/data-model.md` section 13.
 - **`decimal` for money, stored as `numeric(18,2)`**: exact, so SQL may filter, sort, and sum `Amount`. The monthly closing still sums in C# (`MonthlyClosingCalculator`) by design, because a pure function is easier to review. (Before November 3, 2026, SQLite stored decimals as TEXT, and Amount math in SQL was banned.)
 - **Enums stored as int in the DB, serialized as strings in JSON**: compact storage, readable API (`"CostOfGoodsSold"`, not `1`). Enum members get explicit numeric values on purpose. Use `JsonStringEnumConverter`.
+- **Visual Studio only, not VS Code** (*changed on November 3, 2026, by the owner's decision*): the owner mainly reads, debugs, and reviews, and Visual Studio has the strongest .NET debugger and tooling. Accepted cost: its Angular support is weaker than VS Code's, so revisit in Stage 5 if it gets in the way. Project commands still run through the `dotnet` CLI (`dotnet ef`, not the Package Manager Console). Setup: `docs/setup-windows.md` section 3.
 - **Swagger UI via Swashbuckle.AspNetCore.SwaggerUI**: since .NET 9 the template generates the OpenAPI document but no longer ships the UI.
 - **Angular dev proxy instead of CORS**: in development the browser sees the front end and API as the same origin (`proxy.conf.json`). No CORS configuration for now.
 - **Reactive Forms + signals**: Reactive Forms is the most common in industry; signals are effectively required because new Angular apps are zoneless with `OnPush` (data from HTTP must land in a signal or the view will not update).
@@ -218,7 +220,7 @@ The owner develops on **Windows 11**. The original guide targeted Arch Linux; **
 - Windows installs: **winget** (`winget install --id <Id> -e`). Installs and other system changes are run by the owner (section 1, "Roles"). Never suggest `pacman`, `brew`, or `export` / `printf >>` / `source` for Windows-side setup.
 - Paths: Windows style (`C:\dev\erp_r\api`, `%USERPROFILE%\.dotnet\tools`, `$env:USERPROFILE`). Use `\` in shell instructions; forward slashes are fine inside code, config, and URLs.
 - Appending to a file: `Add-Content -Path .gitignore -Value '*.dump'` (not `printf >>`).
-- Environment/PATH changes need a **new terminal** (or restart of VS Code) to take effect.
+- Environment/PATH changes need a **new terminal** (or a restart of Visual Studio) to take effect. Visual Studio's integrated terminal must be set to PowerShell 7 (setup guide section 3.2); its default, Developer PowerShell, is Windows PowerShell 5.1.
 - **Line endings**: Git for Windows with `core.autocrlf=true` plus a repo-level `.gitattributes` (`* text=auto`) keeps the repository LF-normalized. `LF will be replaced by CRLF` warnings are harmless. Do not "fix" them by mass-converting files.
 - npm/Angular scripts need `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` if PowerShell blocks `npm.ps1`/`ng.ps1`.
 - Keep the repo outside OneDrive-synced folders (e.g., `C:\dev\erp_r`).
@@ -243,6 +245,7 @@ Quick Linux-to-Windows translations of the original guide:
 erp_r/
 ├── CLAUDE.md                  # this file
 ├── README.md
+├── RestaurantErp.slnx         # Visual Studio solution (Stage 1; committed)
 ├── .gitignore                 # dotnet new gitignore + pg_dump backups
 ├── .gitattributes             # line-ending rules
 ├── .editorconfig              # editor/style rules
@@ -291,7 +294,7 @@ Per stage (section 1 has the details):
 
 ### Git and database rules
 
-- **Never commit database credentials.** The connection string with the `erp_app` password lives only in `dotnet user-secrets` (outside the repo). The owner types the password; **Claude never reads or prints it** (no `dotnet user-secrets list`, no opening `secrets.json`). Before each commit, check that no `appsettings*.json` contains a connection string.
+- **Never commit database credentials.** The connection string with the `erp_app` password lives only in `dotnet user-secrets` (outside the repo). The owner types the password (with `dotnet user-secrets set` or Visual Studio's **Manage User Secrets**); **Claude never reads or prints it** (no `dotnet user-secrets list`, no opening `secrets.json`). Before each commit, check that no `appsettings*.json` contains a connection string.
 - **Never commit backups.** `pg_dump` output contains real financial data (`*.dump` is ignored).
 - **Commit the `Migrations/` folder.** Every model change requires a new migration.
 - **Run `dotnet build` before `dotnet ef migrations add`** and read build errors first; a failing build is the most common cause of migration failures.
