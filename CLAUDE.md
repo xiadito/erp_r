@@ -82,7 +82,7 @@ v1 scope:
 
 - **Minimal APIs, not controllers**: Microsoft's recommendation for new projects, less ceremony. Concepts transfer to controllers.
 - **One project, folders for organization**: ~5 endpoints do not justify Domain/Application/Infrastructure layers.
-- **PostgreSQL, not SQLite** (*changed on November 3, 2026, by the owner's decision*): native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Installed natively on Windows, not in Docker. The app connects as the role `erp_app`, which owns the database `restaurant_erp`. EF Core's default PascalCase names are kept (quote them in hand-written SQL). Full record: `docs/data-model.md` section 13.
+- **PostgreSQL, not SQLite** (*changed on November 3, 2026, by the owner's decision*): native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Installed natively on Windows, not in Docker. The app connects as the role `erp_app`, which owns the database `restaurante_pastor`. EF Core's default PascalCase names are kept (quote them in hand-written SQL). Full record: `docs/data-model.md` section 13.
 - **`decimal` for money, stored as `numeric(18,2)`**: exact, so SQL may filter, sort, and sum `Amount`. The monthly closing still sums in C# (`MonthlyClosingCalculator`) by design, because a pure function is easier to review. (Before November 3, 2026, SQLite stored decimals as TEXT, and Amount math in SQL was banned.)
 - **Enums stored as int in the DB, serialized as strings in JSON**: compact storage, readable API (`"CostOfGoodsSold"`, not `1`). Enum members get explicit numeric values on purpose. Use `JsonStringEnumConverter`.
 - **Visual Studio only, not VS Code** (*changed on November 3, 2026, by the owner's decision*): the owner mainly reads, debugs, and reviews, and Visual Studio has the strongest .NET debugger and tooling. Accepted cost: its Angular support is weaker than VS Code's, so revisit in Stage 5 if it gets in the way. Project commands still run through the `dotnet` CLI (`dotnet ef`, not the Package Manager Console). Setup: `docs/setup-windows.md` section 3.
@@ -143,7 +143,7 @@ The **conversation** with the owner may be in Portuguese. Code and repository ar
 | Enums | `TransactionType` (`Income = 1`, `Expense = 2`), `ExpenseCategory` (`CostOfGoodsSold = 1`, `FixedExpense = 2`, `VariableExpense = 3`) |
 | Entity fields | `Id`, `Date`, `Amount`, `Description`, `Type`, `Category` |
 | DbContext / connection string key | `AppDbContext` / `DefaultConnection` (value in user secrets, never in `appsettings*.json`) |
-| PostgreSQL database / app login role | `restaurant_erp` / `erp_app` |
+| PostgreSQL database / app login role | `restaurante_pastor` / `erp_app` |
 | First migration | `InitialCreate` |
 | Routes | `/api/transactions`, `/api/monthly-closings/{year}/{month}` |
 
@@ -275,7 +275,7 @@ A stage is finished only when its **Done when** passes. Do not skip, do not embe
 
 | Stage | Name | Done when |
 | --- | --- | --- |
-| 0 | Prepare the environment | `dotnet --version` shows `10.x`, `dotnet ef --version` responds, PostgreSQL 18 runs with the `erp_app` role and `restaurant_erp` database, and the rest of the "Verify everything" checklist in `docs/setup-windows.md` passes |
+| 0 | Prepare the environment | `dotnet --version` shows `10.x`, `dotnet ef --version` responds, PostgreSQL 18 runs with the `erp_app` role and `restaurante_pastor` database, and the rest of the "Verify everything" checklist in `docs/setup-windows.md` passes |
 | 1 | Model the data | A transaction can be inserted into PostgreSQL and read back (EF Core migration `InitialCreate`); full checklist in `docs/data-model.md` |
 | 2 | API basics | Create and list a month's transactions through Swagger UI, no front end |
 | 3 | Classification | An expense is classified automatically by keyword rules, and the category can be corrected manually |

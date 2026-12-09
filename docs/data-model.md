@@ -45,8 +45,8 @@ The original build guide was written in Portuguese. This table is the single sou
 | `Services/CalculoFechamento.cs` (Stage 4) | `Services/MonthlyClosingCalculator.cs` | "Monthly closing" (month-end close) is the standard accounting term. |
 | record `FechamentoMensal` | `Models/MonthlyClosing.cs` containing `record MonthlyClosing` | Shape of the closing response. |
 | Migration `Inicial` | `InitialCreate` | The name used throughout the EF Core documentation. |
-| DB file `erp.db` | PostgreSQL database **`restaurant_erp`** | The project uses PostgreSQL, not SQLite (decided November 3, 2026). Server-level names are lowercase `snake_case`, the PostgreSQL convention, so they never need quoting. |
-| (none) | Login role **`erp_app`** | The app's own login, owner of `restaurant_erp`. The `postgres` superuser is for administration only. |
+| DB file `erp.db` | PostgreSQL database **`restaurante_pastor`** | The project uses PostgreSQL, not SQLite (decided November 3, 2026). Server-level names are lowercase `snake_case`, the PostgreSQL convention, so they never need quoting. |
+| (none) | Login role **`erp_app`** | The app's own login, owner of `restaurante_pastor`. The `postgres` superuser is for administration only. |
 | Connection string key `Default` | `DefaultConnection` | Matches the Microsoft template convention. Its value lives in user secrets under `ConnectionStrings:DefaultConnection` (section 5). |
 
 ### 1.2 Domain
@@ -189,7 +189,7 @@ When reviewing the configuration, note that a lambda such as `t => t.Date` tells
 The value of **`DefaultConnection`** has this shape:
 
 ```
-Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<the erp_app password>
+Host=localhost;Port=5432;Database=restaurante_pastor;Username=erp_app;Password=<the erp_app password>
 ```
 
 It contains a password, so it must **never be committed**. In particular, it stays out of `appsettings.json` and `appsettings.Development.json`, which are committed. It lives in **user secrets** instead:
@@ -206,13 +206,13 @@ Who does what in Stage 1 (section 11):
      ```json
      {
        "ConnectionStrings": {
-         "DefaultConnection": "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"
+         "DefaultConnection": "Host=localhost;Port=5432;Database=restaurante_pastor;Username=erp_app;Password=<your password>"
        }
      }
      ```
    - **In a terminal:** use Windows Terminal or Visual Studio's terminal, not the Claude app's Terminal panel, which Claude can read:
      ```powershell
-     dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"
+     dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurante_pastor;Username=erp_app;Password=<your password>"
      ```
      PSReadLine 2.2 and later does not save lines containing the word `password` to the history file (verify on your machine with `Get-Content (Get-PSReadLineOption).HistorySavePath -Tail 5`).
 3. **Claude never reads or prints the secret.** It does not run `dotnet user-secrets list` and does not open `secrets.json`. If you use **Manage User Secrets** in Visual Studio, that file opens in your editor, not Claude's. It only runs commands that use the string, such as `dotnet ef database update`.
@@ -306,7 +306,7 @@ You know relational basics. These are the PostgreSQL behaviors that matter for r
 8. **Transactional DDL and isolation.** In PostgreSQL even `CREATE TABLE` runs inside a DB transaction. If a migration fails halfway, its changes roll back instead of leaving a half-built schema. The default isolation level is **Read Committed**: each statement sees data committed before it started. Read: [Transaction isolation](https://www.postgresql.org/docs/18/transaction-iso.html).
 9. **Query plans are cost-based.** `EXPLAIN SELECT ... WHERE "Date" >= ... AND "Date" < ...` (or `EXPLAIN ANALYZE`, which really runs the query) shows the plan. **On a table with a handful of rows the planner chooses a `Seq Scan`, even though the index exists,** because reading one page is cheaper than going through the index. That is correct, not a broken index. To see the index used, run `SET enable_seqscan = off;` first in a scratch `psql` session. That setting lasts only for that session. With enough rows, expect an `Index Scan` or `Bitmap Index Scan` on `IX_Transactions_Date`. Read: [Using EXPLAIN](https://www.postgresql.org/docs/18/using-explain.html).
 10. **Case-sensitive text comparison.** `=` and `LIKE` are case-sensitive; `ILIKE` is the case-insensitive variant. This does not affect the classifier, which runs in C#. It matters only if a search on `Description` is added later.
-11. **Backups.** The data is not a single file you can copy. Use `pg_dump -U erp_app -h localhost -Fc restaurant_erp -f restaurant_erp.dump`, and restore with `pg_restore`. Read: [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html). Keep dump files out of the repository: they contain real financial data.
+11. **Backups.** The data is not a single file you can copy. Use `pg_dump -U erp_app -h localhost -Fc restaurante_pastor -f restaurante_pastor.dump`, and restore with `pg_restore`. Read: [`pg_dump`](https://www.postgresql.org/docs/18/app-pgdump.html). Keep dump files out of the repository: they contain real financial data.
 
 ---
 
@@ -398,7 +398,7 @@ erp_r/
 1. `dotnet build` succeeds with 0 errors.
 2. `Npgsql.EntityFrameworkCore.PostgreSQL` and `Microsoft.EntityFrameworkCore.Design` are both on major version `10`, and `Microsoft.EntityFrameworkCore.Design` matches `dotnet ef --version` (step 5 explains why the two packages have different patch numbers).
 3. `api\Migrations\` contains `<timestamp>_InitialCreate.cs`, `<timestamp>_InitialCreate.Designer.cs`, and `AppDbContextModelSnapshot.cs`. `RestaurantErp.slnx` at the root lists the API project and opens in Visual Studio.
-4. The database `restaurant_erp` has the table `Transactions` with the columns from section 6 and the index `IX_Transactions_Date`.
+4. The database `restaurante_pastor` has the table `Transactions` with the columns from section 6 and the index `IX_Transactions_Date`.
 5. Smoke test: the first `dotnet run` prints 1 row; the second run prints 2 rows (proof of persistence).
 6. The smoke-test block is removed and the project still builds. The connection string is in user secrets only: no `ConnectionStrings` section in any `appsettings*.json`, and no password anywhere in `git diff`.
 7. No Portuguese identifiers remain in `api\**\*.cs`.
@@ -412,7 +412,7 @@ Each step says what happens and why.
 - Stage 1 has no installs or other system-changing steps. **Steps that need the `erp_app` password are yours** (steps 2, 9b, and 17), because Claude never handles it. Run them in Windows Terminal or Visual Studio's terminal, not the Claude app's Terminal panel, which Claude can read.
 
 1. **Verify the toolchain and the server.** `dotnet --version` should print `10.x`; `dotnet ef --version` should respond; `pg_isready -h localhost -p 5432` should print "accepting connections". If not, go back to [`setup-windows.md`](setup-windows.md) (sections 4 and 6).
-2. **Verify the database from Stage 0.** Run `psql -U erp_app -h localhost -d restaurant_erp -c "SELECT current_user, current_database();"`. It asks for the `erp_app` password, so **you** run it and report the result. It must print `erp_app | restaurant_erp`. If it fails, finish `setup-windows.md` section 6.4 first. The root `.gitignore` already exists from Stage 0; do not run `dotnet new gitignore` again (on an existing file it exits with code 73; with `--force` it overwrites your file).
+2. **Verify the database from Stage 0.** Run `psql -U erp_app -h localhost -d restaurante_pastor -c "SELECT current_user, current_database();"`. It asks for the `erp_app` password, so **you** run it and report the result. It must print `erp_app | restaurante_pastor`. If it fails, finish `setup-windows.md` section 6.4 first. The root `.gitignore` already exists from Stage 0; do not run `dotnet new gitignore` again (on an existing file it exits with code 73; with `--force` it overwrites your file).
 3. **Create the API project and the solution**, from the repository root:
    ```powershell
    dotnet new webapi -n RestaurantErp.Api -o api
@@ -446,7 +446,7 @@ Each step says what happens and why.
 8. **Write `Data\AppDbContext.cs`** (section 4). Namespace `RestaurantErp.Api.Data`.
 9. **Store the connection string in user secrets** (section 5):
    - a. **Claude** runs `dotnet user-secrets init` in `api\`. If the `.csproj` already has a `<UserSecretsId>`, this changes nothing.
-   - b. **You** store the connection string, either with **Manage User Secrets** in Visual Studio or with `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurant_erp;Username=erp_app;Password=<your password>"` in `api\` (both in section 5), then tell Claude it is done. Claude does not list or read the secret.
+   - b. **You** store the connection string, either with **Manage User Secrets** in Visual Studio or with `dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=restaurante_pastor;Username=erp_app;Password=<your password>"` in `api\` (both in section 5), then tell Claude it is done. Claude does not list or read the secret.
 10. **Register the context** in `Program.cs` with `AddDbContext` and `UseNpgsql`, including the fail-fast check for a missing connection string (section 5).
 11. **Build first.** `dotnet build`. Read any error before continuing; a failing build makes `migrations add` fail.
 12. **Create the migration** (still inside `api\`):
@@ -458,7 +458,7 @@ Each step says what happens and why.
     ```powershell
     dotnet ef database update
     ```
-    This connects with the user-secrets connection string, runs the migration's DDL inside one DB transaction in `restaurant_erp`, and records `InitialCreate` in `__EFMigrationsHistory`. If it says the connection string is missing, the tools did not run in the Development environment (section 5); add `-- --environment Development`.
+    This connects with the user-secrets connection string, runs the migration's DDL inside one DB transaction in `restaurante_pastor`, and records `InitialCreate` in `__EFMigrationsHistory`. If it says the connection string is missing, the tools did not run in the Development environment (section 5); add `-- --environment Development`.
 14. **Confirm nothing secret is tracked:**
     ```powershell
     git status --short
@@ -483,9 +483,9 @@ Each step says what happens and why.
 16. **Run it twice.** `dotnet run`, stop with `Ctrl+C`, run again. First run: 1 row. Second run: 2 rows. `Amount` is expected to print as `150.00`, because `numeric(18,2)` stores the scale (not verified yet: confirm how Npgsql reads it back).
 17. **Inspect the table** (you do this; it asks for the password):
     ```powershell
-    psql -U erp_app -h localhost -d restaurant_erp
+    psql -U erp_app -h localhost -d restaurante_pastor
     ```
-    Then `\d "Transactions"` (compare with section 6), `SELECT * FROM "Transactions";`, and `EXPLAIN` on a date-range query (read section 7.9 first: expect a `Seq Scan` on so few rows). pgAdmin shows the same under **restaurant_erp > Schemas > public > Tables**.
+    Then `\d "Transactions"` (compare with section 6), `SELECT * FROM "Transactions";`, and `EXPLAIN` on a date-range query (read section 7.9 first: expect a `Seq Scan` on so few rows). pgAdmin shows the same under **restaurante_pastor > Schemas > public > Tables**.
 18. **Remove the smoke-test block**, then `dotnet build` again.
 19. **Check for leftover Portuguese identifiers** (replaces `grep -r`):
     ```powershell
@@ -545,4 +545,4 @@ Status: all five are **open**.
 | November 3, 2026 | **Database engine** (changes the locked stack in `CLAUDE.md`) | **PostgreSQL 18** replaces SQLite, through the `Npgsql.EntityFrameworkCore.PostgreSQL` provider. Chosen for native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Installed natively on Windows (`setup-windows.md` section 6), not in Docker. |
 | November 3, 2026 | **Math on `Amount` in SQL** | The ban is lifted: SQL may filter, sort, and sum `Amount`. The Stage 4 closing still sums in C# (`MonthlyClosingCalculator`) by design (section 7.3, rule 10). |
 | November 3, 2026 | **Database identifier naming** | EF Core defaults, PascalCase (`"Transactions"`, `"Amount"`). No naming-convention package. Hand-written SQL quotes identifiers (section 6). |
-| November 3, 2026 | **Credentials** | A dedicated login role `erp_app` owns the database `restaurant_erp`. The connection string, with its password, lives only in `dotnet user-secrets`. The `postgres` superuser is for administration only. |
+| November 3, 2026 | **Credentials** | A dedicated login role `erp_app` owns the database `restaurante_pastor`. The connection string, with its password, lives only in `dotnet user-secrets`. The `postgres` superuser is for administration only. |

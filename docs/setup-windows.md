@@ -596,7 +596,7 @@ The service name in these commands is the one `Get-Service` printed above. **Cos
 
 **What/why:** the API must not connect as the `postgres` superuser. That account can drop any database and change any setting. This step creates:
 - **`erp_app`**, a login role with no special privileges;
-- **`restaurant_erp`**, the database, **owned by `erp_app`**.
+- **`restaurante_pastor`**, the database, **owned by `erp_app`**.
 
 As the owner of the database, `erp_app` can create the tables the migrations define, and nothing outside that database.
 
@@ -611,8 +611,8 @@ Then, at the `postgres=#` prompt:
 ```sql
 CREATE ROLE erp_app LOGIN;
 \password erp_app
-CREATE DATABASE restaurant_erp OWNER erp_app;
-\l restaurant_erp
+CREATE DATABASE restaurante_pastor OWNER erp_app;
+\l restaurante_pastor
 \q
 ```
 
@@ -621,15 +621,15 @@ CREATE DATABASE restaurant_erp OWNER erp_app;
 | `CREATE ROLE erp_app LOGIN;` | Creates a role that can log in. In PostgreSQL, users and groups are both "roles". |
 | `\password erp_app` | A `psql` command (backslash commands are `psql` features, not SQL). It prompts for the password twice and sends only a hash, so **the password never appears in your command history or the server log**. Save it in your password manager. You will store it in the project's user secrets in Stage 1. |
 | `CREATE DATABASE ... OWNER erp_app;` | Creates the database and makes `erp_app` its owner. **The owner part is required.** Since PostgreSQL 15, ordinary roles can no longer create tables in another owner's `public` schema. Without `OWNER`, `dotnet ef database update` fails with "permission denied for schema public". |
-| `\l restaurant_erp` | Lists the database. Check that the **Encoding** column says `UTF8`, so descriptions with accents (`açougue`, `pão`) are stored correctly. |
+| `\l restaurante_pastor` | Lists the database. Check that the **Encoding** column says `UTF8`, so descriptions with accents (`açougue`, `pão`) are stored correctly. |
 
 Test the new login:
 
 ```powershell
-psql -U erp_app -h localhost -d restaurant_erp -c "SELECT current_user, current_database();"
+psql -U erp_app -h localhost -d restaurante_pastor -c "SELECT current_user, current_database();"
 ```
 
-Expected: one row, `erp_app | restaurant_erp`.
+Expected: one row, `erp_app | restaurante_pastor`.
 
 Docs: [`CREATE ROLE`](https://www.postgresql.org/docs/18/sql-createrole.html), [`CREATE DATABASE`](https://www.postgresql.org/docs/18/sql-createdatabase.html), [`psql`](https://www.postgresql.org/docs/18/app-psql.html), [PostgreSQL 15 release notes (public schema change)](https://www.postgresql.org/docs/release/15.0/).
 
@@ -643,7 +643,7 @@ If you unchecked pgAdmin in the wizard: `winget install --id PostgreSQL.pgAdmin 
 - `psql` warns "Console code page (850) differs from Windows code page (1252)" (common on Windows in Portuguese). Accented characters may display wrong in the terminal. Run `chcp 1252` in that terminal before `psql`. It changes only how the terminal displays text, not the stored data.
 - `password authentication failed for user "erp_app"`: wrong password. Reset it as `postgres` with `\password erp_app`.
 - `connection refused` / `pg_isready` says "no response": the service is stopped. Run `Start-Service postgresql-x64-18` in an **(admin)** terminal.
-- The `Encoding` column is not `UTF8`: drop the empty database as `postgres` (`DROP DATABASE restaurant_erp;`), then create it again with `CREATE DATABASE restaurant_erp OWNER erp_app TEMPLATE template0 ENCODING 'UTF8';`.
+- The `Encoding` column is not `UTF8`: drop the empty database as `postgres` (`DROP DATABASE restaurante_pastor;`), then create it again with `CREATE DATABASE restaurante_pastor OWNER erp_app TEMPLATE template0 ENCODING 'UTF8';`.
 
 ---
 
@@ -951,7 +951,7 @@ Stage 0 is complete when **all** of the following are true on your Windows machi
 3. `git --version` and `gh auth status` (logged in) succeed, and Visual Studio 2026 has the **ASP.NET and web development** workload (section 3.1 verify step prints `Visual Studio Community 2026`).
 4. The repository is cloned at `C:\dev\erp_r` (outside OneDrive), opens in Visual Studio (**File > Open > Folder**), and `git status` works.
 5. The root `.gitignore`, `.gitattributes`, and `.editorconfig` exist.
-6. PostgreSQL 18 is running (`pg_isready` accepts connections), the role `erp_app` and the `UTF8` database `restaurant_erp` exist, and the login test at the end of section 6.4 prints `erp_app | restaurant_erp`.
+6. PostgreSQL 18 is running (`pg_isready` accepts connections), the role `erp_app` and the `UTF8` database `restaurante_pastor` exist, and the login test at the end of section 6.4 prints `erp_app | restaurante_pastor`.
 7. The "Verify everything" script in section 10 prints a version for every tool without `NOT FOUND` (the deployment tools may be skipped if you chose to postpone them, but they are recommended now).
 
 Then start Stage 1 (see [`data-model.md`](data-model.md) section 11).
@@ -974,8 +974,8 @@ Then start Stage 1 (see [`data-model.md`](data-model.md) section 11).
 | `psql` not recognized | PostgreSQL's `bin` folder is not on `PATH` (section 6.2), or the terminal is old. |
 | `connection refused` / `Failed to connect to 127.0.0.1:5432` | The PostgreSQL service is stopped: `Start-Service postgresql-x64-18` **(admin)**. |
 | `28P01: password authentication failed` | Wrong password in the command or in the user secrets. Reset with `\password erp_app` as `postgres` (section 6.4). |
-| `3D000: database "restaurant_erp" does not exist` | Section 6.4 was skipped, or the name in the connection string is misspelled. |
-| `42501: permission denied for schema public` | The database is not owned by `erp_app`. As `postgres`: `ALTER DATABASE restaurant_erp OWNER TO erp_app;` (section 6.4 explains why). |
+| `3D000: database "restaurante_pastor" does not exist` | Section 6.4 was skipped, or the name in the connection string is misspelled. |
+| `42501: permission denied for schema public` | The database is not owned by `erp_app`. As `postgres`: `ALTER DATABASE restaurante_pastor OWNER TO erp_app;` (section 6.4 explains why). |
 | `docker` cannot connect to the daemon | Start Docker Desktop and wait for it to say "running"; complete WSL setup (section 8.1). |
 | Browser warns about `https://localhost` | `dotnet dev-certs https --trust`, then restart the browser. |
 
@@ -992,7 +992,7 @@ Then start Stage 1 (see [`data-model.md`](data-model.md) section 11).
 | Angular CLI | Global (`@angular/cli@22`) | The owner asked for a global CLI; `npx` also works. |
 | Line endings | `core.autocrlf=true` + repo `.gitattributes` (`* text=auto`) | Git for Windows default; the repo file makes behavior consistent for every contributor and CI. |
 | Deploy target | **Azure App Service** (via Azure CLI and GitHub Actions) | Native ASP.NET Core hosting, GitHub Actions integration, and a free tier for a portfolio demo. Not used until v1 is validated. |
-| Database | **PostgreSQL 18**, native Windows install (not Docker), app role `erp_app` owning `restaurant_erp` | Decided November 3, 2026, replacing SQLite: native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Docker is on the "do NOT do now" list, so the server is installed directly. |
+| Database | **PostgreSQL 18**, native Windows install (not Docker), app role `erp_app` owning `restaurante_pastor` | Decided November 3, 2026, replacing SQLite: native `numeric` and `date` types, a real server to learn, and skills that carry over to data engineering. Docker is on the "do NOT do now" list, so the server is installed directly. |
 | Containers | WSL 2 + Docker Desktop | Standard Windows container setup; free for personal use. |
 | IDE | **Visual Studio 2026 Community only** (decided November 3, 2026, replacing VS Code), with a committed `RestaurantErp.slnx` at the repo root | The strongest .NET debugging and tooling for an owner who mainly reads, debugs, and reviews; already installed. Accepted cost: Angular support is weaker than VS Code's (revisit in Stage 5 if it gets in the way). |
 
