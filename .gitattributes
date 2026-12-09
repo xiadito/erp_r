@@ -1,0 +1,10 @@
+# Normalize line endings: store LF in the repository
+* text=auto
+
+# Windows-only script types keep CRLF in the working tree
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Never touch binary files
+*.png binary
+*.jpg binary
